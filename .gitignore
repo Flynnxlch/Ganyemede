@@ -1,0 +1,5 @@
+Drop/*
+Drop/README.md
+target/
+*.log
+CLAUDE.md
