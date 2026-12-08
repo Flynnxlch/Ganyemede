@@ -1,0 +1,79 @@
+package com.flynnxchh.scrcpygui.util;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+/** {@link ProcessRunner} backed by {@link ProcessBuilder}. */
+public final class SystemProcessRunner implements ProcessRunner {
+
+    private static final System.Logger LOG = System.getLogger(SystemProcessRunner.class.getName());
+
+    // Virtual threads don't keep the JVM alive, so this never needs closing.
+    private static final ExecutorService READERS = Executors.newVirtualThreadPerTaskExecutor();
+
+    @Override
+    public ProcessResult run(List<String> command, Path workingDir, Map<String, String> env, Duration timeout) {
+        LOG.log(System.Logger.Level.INFO, "Run: " + command + " in " + workingDir);
+        ProcessBuilder pb = new ProcessBuilder(command).directory(workingDir.toFile());
+        pb.environment().putAll(env);
+        Process p;
+        try {
+            p = pb.start();
+        } catch (IOException e) {
+            LOG.log(System.Logger.Level.WARNING, "Could not start " + command.get(0) + ": " + e.getMessage());
+            return new ProcessResult(-1, "", e.getMessage(), false);
+        }
+        try {
+            p.getOutputStream().close(); // no stdin: a tool waiting for input would otherwise hang until the timeout
+        } catch (IOException ignored) {
+            // the process may already have exited; nothing to close
+        }
+        // Both pipes are drained concurrently, or a full buffer on one blocks the process (§8).
+        CompletableFuture<String> out = CompletableFuture.supplyAsync(() -> read(p.getInputStream()), READERS);
+        CompletableFuture<String> err = CompletableFuture.supplyAsync(() -> read(p.getErrorStream()), READERS);
+
+        boolean exited;
+        try {
+            exited = p.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            exited = false;
+        }
+        if (!exited) {
+            // Children (e.g. under cmd /c) keep the pipes open, so kill them too or the readers never finish.
+            p.descendants().forEach(ProcessHandle::destroyForcibly);
+            p.destroyForcibly();
+        }
+        int code = exited ? p.exitValue() : -1;
+        ProcessResult result = new ProcessResult(code, collect(out), collect(err), !exited);
+        LOG.log(System.Logger.Level.INFO, "Exit " + code + (exited ? "" : " (timed out after " + timeout + ")")
+                + ": " + command.get(0));
+        return result;
+    }
+
+    private static String read(InputStream in) {
+        try (in) {
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static String collect(CompletableFuture<String> f) {
+        try {
+            return f.get(2, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            return ""; // stream broke or never closed after a kill; the exit code/timeout already tells the story
+        }
+    }
+}

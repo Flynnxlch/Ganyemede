@@ -1,21 +1,103 @@
 package com.flynnxchh.scrcpygui;
 
-import atlantafx.base.theme.PrimerLight;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyVersion;
+import com.flynnxchh.scrcpygui.settings.AppConfig;
+import com.flynnxchh.scrcpygui.ui.Dialogs;
+import com.flynnxchh.scrcpygui.ui.LogPanel;
+import com.flynnxchh.scrcpygui.ui.MainController;
+import com.flynnxchh.scrcpygui.ui.ThemeManager;
+import com.flynnxchh.scrcpygui.util.SystemProcessRunner;
+import com.flynnxchh.scrcpygui.util.ToolPaths;
+import com.flynnxchh.scrcpygui.util.ToolValidator;
+import java.io.UncheckedIOException;
+import java.nio.file.Path;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
+import javafx.geometry.Rectangle2D;
+import javafx.stage.Screen;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
 
-/** JavaFX entry point. Theme toggle, layout and shutdown cleanup come later in Phase 1. */
+/** JavaFX entry point: theme, main window, startup tool check, shutdown cleanup. */
 public class App extends Application {
+
+    private final AtomicBoolean shutDown = new AtomicBoolean();
+    private final ToolValidator validator = new ToolValidator(new SystemProcessRunner());
+
+    private AppConfig config;
+    private MainController controller;
+    private Dialogs dialogs;
 
     @Override
     public void start(Stage stage) throws Exception {
-        Application.setUserAgentStylesheet(new PrimerLight().getUserAgentStylesheet());
-        Scene scene = new Scene(FXMLLoader.load(App.class.getResource("main.fxml")), 1100, 700);
+        config = AppConfig.forUser().load();
+        ThemeManager theme = new ThemeManager(config);
+        theme.applySaved();
+
+        FXMLLoader loader = new FXMLLoader(App.class.getResource("main.fxml"));
+        Parent root = loader.load();
+        controller = loader.getController();
+        dialogs = new Dialogs(stage, config, validator, controller.log(), this::runSelfCheck);
+        controller.init(dialogs::showToolPaths, () -> {
+            try {
+                theme.toggle();
+                controller.log().ok("Theme switched to " + config.theme().name().toLowerCase() + " and saved.");
+            } catch (UncheckedIOException e) {
+                controller.log().warn("Theme changed but could not be saved: " + e.getMessage());
+            }
+        });
+
+        // Fit small or high-DPI screens (e.g. 1080p at 150% is only 720 px tall), or the log panel ends up off-screen.
+        Rectangle2D screen = Screen.getPrimary().getVisualBounds();
+        Scene scene = new Scene(root, Math.min(1100, screen.getWidth() * 0.75), Math.min(700, screen.getHeight() * 0.8));
+        scene.getStylesheets().add(App.class.getResource("styles.css").toExternalForm());
         stage.setTitle("scrcpy GUI");
+        stage.setMinWidth(860);
+        stage.setMinHeight(520);
         stage.setScene(scene);
+        stage.setOnCloseRequest(e -> shutdown());
+        Runtime.getRuntime().addShutdownHook(new Thread(this::shutdown));
         stage.show();
+
+        runSelfCheck();
+    }
+
+    /** Resolves and validates scrcpy + adb on a virtual thread, then reports on the FX thread. */
+    private void runSelfCheck() {
+        LogPanel log = controller.log();
+        log.info("Checking tools…");
+        Thread.ofVirtual().start(() -> {
+            ToolValidator.Result result;
+            try {
+                result = validator.validate(ToolPaths.resolve(config.scrcpyDir(), ToolPaths.runningAppDir(),
+                        Path.of("").toAbsolutePath()), config);
+            } catch (RuntimeException e) {
+                log.error("Tool check failed: " + e);
+                return;
+            }
+            result.summaryLines().forEach(log::info);
+            result.problems().forEach(log::error);
+            if (result.ok()) {
+                log.ok("Tools ready: scrcpy " + ScrcpyVersion.PINNED + " and the bundled adb work.");
+            }
+            Platform.runLater(() -> {
+                controller.showToolStatus(result);
+                if (!result.ok()) {
+                    dialogs.showMissingTools(result, true);
+                }
+            });
+        });
+    }
+
+    /** Called by the window close and the JVM shutdown hook; safe to run more than once. */
+    private void shutdown() {
+        if (!shutDown.compareAndSet(false, true)) {
+            return;
+        }
+        // Phase 3: ScrcpyLauncher.stopAll()
     }
 
     public static void main(String[] args) {

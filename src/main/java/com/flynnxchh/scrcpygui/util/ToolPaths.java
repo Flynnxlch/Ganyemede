@@ -53,13 +53,12 @@ public final class ToolPaths {
         configured.ifPresent(roots::add);
         roots.add(appDir.resolve("Drop"));
         roots.add(workingDir.resolve("Drop"));
-        for (Path root : roots) {
-            Optional<Path> dir = findScrcpyDir(root);
-            if (dir.isPresent()) {
-                return Optional.of(new Resolved(dir.get(), missingFiles(dir.get())));
-            }
-        }
-        return Optional.empty();
+        return roots.stream().map(ToolPaths::inFolder).flatMap(Optional::stream).findFirst();
+    }
+
+    /** Looks only in {@code root} (directly, then one subfolder down); used to validate a folder the user picked. */
+    public static Optional<Resolved> inFolder(Path root) {
+        return findScrcpyDir(root).map(dir -> new Resolved(dir, missingFiles(dir)));
     }
 
     /** Folder of the running executable: the app's .exe when packaged, java.exe's bin/ in development. */
@@ -83,7 +82,7 @@ public final class ToolPaths {
                     .filter(d -> Files.isRegularFile(d.resolve("scrcpy.exe")))
                     .findFirst();
         } catch (IOException e) {
-            throw new UncheckedIOException("Cannot list " + root, e);
+            return Optional.empty(); // a folder we may not read (e.g. access denied) counts as "scrcpy not found"
         }
     }
 

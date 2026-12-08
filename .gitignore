@@ -1,5 +1,5 @@
 Drop/*
-Drop/README.md
+!Drop/README.md
 target/
 *.log
 CLAUDE.md
