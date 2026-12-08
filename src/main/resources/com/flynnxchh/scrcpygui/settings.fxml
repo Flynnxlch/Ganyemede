@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import atlantafx.base.controls.ToggleSwitch?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.CheckBox?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.Slider?>
+<?import javafx.scene.control.Spinner?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<!-- Right-hand settings panel (CLAUDE.md §10). Labels sit above controls so the narrow panel never clips. -->
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+      fx:controller="com.flynnxchh.scrcpygui.ui.SettingsPanelController"
+      fx:id="root" styleClass="side-panel, settings-panel" spacing="10">
+
+    <VBox styleClass="field">
+        <Label text="Preset" labelFor="$preset"/>
+        <ComboBox fx:id="preset" maxWidth="Infinity" accessibleText="Preset"/>
+    </VBox>
+    <HBox spacing="8">
+        <Button fx:id="refreshCaps" text="Refresh capabilities" disable="true" styleClass="button-outlined, small">
+            <graphic><FontIcon iconLiteral="mdmz-refresh"/></graphic>
+            <tooltip><Tooltip text="Ask the device again for its encoders, displays and cameras"/></tooltip>
+        </Button>
+        <Pane HBox.hgrow="ALWAYS"/>
+        <Button fx:id="reset" text="Reset" styleClass="flat, small">
+            <tooltip><Tooltip text="Restore scrcpy's defaults"/></tooltip>
+        </Button>
+    </HBox>
+
+    <Label text="Video" styleClass="section-title"/>
+    <Separator/>
+    <VBox styleClass="field">
+        <Label text="Resolution" labelFor="$resolution"/>
+        <ComboBox fx:id="resolution" maxWidth="Infinity" accessibleText="Resolution"/>
+    </VBox>
+    <VBox styleClass="field">
+        <Label text="Frame rate" labelFor="$fps"/>
+        <ComboBox fx:id="fps" maxWidth="Infinity" accessibleText="Frame rate">
+            <tooltip><Tooltip text="Officially supported since Android 10"/></tooltip>
+        </ComboBox>
+    </VBox>
+    <VBox styleClass="field">
+        <Label text="Video quality" labelFor="$quality"/>
+        <ComboBox fx:id="quality" maxWidth="Infinity" accessibleText="Video quality"/>
+        <HBox fx:id="customBitRateRow" spacing="8" alignment="CENTER_LEFT" visible="false" managed="false">
+            <Slider fx:id="bitRateSlider" min="1" max="64" value="8" majorTickUnit="1" snapToTicks="true"
+                    blockIncrement="1" HBox.hgrow="ALWAYS" accessibleText="Custom video bitrate in megabits"/>
+            <Label fx:id="bitRateLabel" text="8M" minWidth="32"/>
+        </HBox>
+    </VBox>
+    <VBox styleClass="field">
+        <Label text="Codec" labelFor="$codec"/>
+        <ComboBox fx:id="codec" maxWidth="Infinity" accessibleText="Video codec"/>
+    </VBox>
+    <VBox styleClass="field">
+        <Label text="Encoder" labelFor="$encoder"/>
+        <ComboBox fx:id="encoder" maxWidth="Infinity" accessibleText="Video encoder"/>
+    </VBox>
+    <VBox styleClass="field">
+        <Label text="Video source" labelFor="$source"/>
+        <ComboBox fx:id="source" maxWidth="Infinity" accessibleText="Video source"/>
+        <Label fx:id="cameraHint" text="Camera mirroring requires Android 12 (API 31) or newer." wrapText="true"
+               visible="false" managed="false" styleClass="field-hint"/>
+    </VBox>
+    <VBox styleClass="field">
+        <Label text="Display" labelFor="$display"/>
+        <ComboBox fx:id="display" maxWidth="Infinity" accessibleText="Display"/>
+    </VBox>
+    <VBox styleClass="field">
+        <Label text="Orientation" labelFor="$orientation"/>
+        <ComboBox fx:id="orientation" maxWidth="Infinity" accessibleText="Orientation"/>
+        <CheckBox fx:id="orientationLock" text="Lock orientation"/>
+    </VBox>
+
+    <Label text="Audio" styleClass="section-title"/>
+    <Separator/>
+    <Label fx:id="audioHint" text="Audio forwarding requires Android 11 (API 30) or newer." wrapText="true"
+           visible="false" managed="false" styleClass="field-hint"/>
+    <VBox fx:id="audioSection" spacing="10">
+        <ToggleSwitch fx:id="audio" text="Audio" selected="true"/>
+        <VBox fx:id="audioOptions" spacing="10">
+            <VBox styleClass="field">
+                <Label text="Audio source" labelFor="$audioSource"/>
+                <ComboBox fx:id="audioSource" maxWidth="Infinity" accessibleText="Audio source"/>
+            </VBox>
+            <VBox styleClass="field">
+                <Label text="Audio codec" labelFor="$audioCodec"/>
+                <ComboBox fx:id="audioCodec" maxWidth="Infinity" accessibleText="Audio codec"/>
+            </VBox>
+            <VBox styleClass="field">
+                <Label text="Audio bitrate" labelFor="$audioBitRate"/>
+                <ComboBox fx:id="audioBitRate" maxWidth="Infinity" accessibleText="Audio bitrate"/>
+            </VBox>
+        </VBox>
+    </VBox>
+
+    <Label text="Window" styleClass="section-title"/>
+    <Separator/>
+    <CheckBox fx:id="alwaysOnTop" text="Always on top"/>
+    <CheckBox fx:id="fullscreen" text="Fullscreen"/>
+    <CheckBox fx:id="borderless" text="Borderless"/>
+    <CheckBox fx:id="customPosition" text="Custom position"/>
+    <HBox spacing="8">
+        <VBox styleClass="field" HBox.hgrow="ALWAYS">
+            <Label text="X" labelFor="$windowX"/>
+            <Spinner fx:id="windowX" editable="true" maxWidth="Infinity" accessibleText="Window X"/>
+        </VBox>
+        <VBox styleClass="field" HBox.hgrow="ALWAYS">
+            <Label text="Y" labelFor="$windowY"/>
+            <Spinner fx:id="windowY" editable="true" maxWidth="Infinity" accessibleText="Window Y"/>
+        </VBox>
+    </HBox>
+    <HBox spacing="8" alignment="CENTER_LEFT">
+        <Button fx:id="placeNextToApp" text="Place next to app" styleClass="button-outlined, small"
+                HBox.hgrow="ALWAYS" maxWidth="Infinity">
+            <tooltip><Tooltip text="Experimental: sets X/Y to the right edge of this window"/></tooltip>
+        </Button>
+        <Label text="Experimental" styleClass="status-badge, badge-warning"/>
+    </HBox>
+    <Label text="The position may be off on scaled displays (e.g. 150 %), or off-screen when this window is maximized."
+           wrapText="true" styleClass="field-hint"/>
+    <HBox spacing="8">
+        <VBox styleClass="field" HBox.hgrow="ALWAYS">
+            <Label text="Width" labelFor="$windowWidth"/>
+            <Spinner fx:id="windowWidth" editable="true" maxWidth="Infinity" accessibleText="Window width">
+                <tooltip><Tooltip text="0 = automatic"/></tooltip>
+            </Spinner>
+        </VBox>
+        <VBox styleClass="field" HBox.hgrow="ALWAYS">
+            <Label text="Height" labelFor="$windowHeight"/>
+            <Spinner fx:id="windowHeight" editable="true" maxWidth="Infinity" accessibleText="Window height">
+                <tooltip><Tooltip text="0 = automatic"/></tooltip>
+            </Spinner>
+        </VBox>
+    </HBox>
+
+    <Label text="Behaviour" styleClass="section-title"/>
+    <Separator/>
+    <ToggleSwitch fx:id="control" text="Control device" selected="true">
+        <tooltip><Tooltip text="Off = view only: mouse and keyboard don't reach the phone"/></tooltip>
+    </ToggleSwitch>
+    <CheckBox fx:id="stayAwake" text="Stay awake"/>
+    <CheckBox fx:id="showTouches" text="Show touches"/>
+    <CheckBox fx:id="turnScreenOff" text="Turn screen off"/>
+    <CheckBox fx:id="powerOffOnClose" text="Power off on close"/>
+</VBox>

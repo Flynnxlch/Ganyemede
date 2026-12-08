@@ -122,17 +122,8 @@
                 <tooltip><Tooltip fx:id="settingsToggleTip" text="Hide settings"/></tooltip>
             </Button>
         </VBox>
-        <ScrollPane fx:id="settingsPane" fitToWidth="true" fitToHeight="true" prefWidth="260" styleClass="edge-to-edge">
-            <VBox styleClass="side-panel" spacing="8">
-                <Label text="Video" styleClass="section-title"/>
-                <Separator/>
-                <Label text="Audio" styleClass="section-title"/>
-                <Separator/>
-                <Label text="Window" styleClass="section-title"/>
-                <Separator/>
-                <Label text="Behaviour" styleClass="section-title"/>
-                <Separator/>
-            </VBox>
+        <ScrollPane fx:id="settingsPane" fitToWidth="true" prefWidth="280" minWidth="240" styleClass="edge-to-edge">
+            <fx:include fx:id="settings" source="settings.fxml"/>
         </ScrollPane>
         </HBox>
     </right>

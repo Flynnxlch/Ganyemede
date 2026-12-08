@@ -1,0 +1,15 @@
+scrcpy 5.0.1 <https://github.com/Genymobile/scrcpy>
+INFO: ADB device found:
+INFO:     -->   (usb)  R58M12ABCDE                     device  SM_G975F
+/data/local/tmp/scrcpy-server.jar: 1 file pushed, 0 skipped.
+[server] INFO: Device: [samsung] samsung SM-G975F (Android 12)
+[server] INFO: List of video encoders:
+    --video-codec=h264 --video-encoder=c2.exynos.h264.encoder    (hw) [vendor]
+    --video-codec=h264 --video-encoder='OMX.google.h264.encoder' (sw)
+    --video-codec=h265 --video-encoder=c2.exynos.hevc.encoder    (hw) [vendor]
+    --video-codec=av1 --video-encoder='c2.android.av1.encoder'   (sw)
+    --video-codec=vp8 --video-encoder=c2.android.vp8.encoder     (sw)
+[server] INFO: List of audio encoders:
+    --audio-codec=opus --audio-encoder=c2.android.opus.encoder   (sw)
+    --audio-codec=aac --audio-encoder='c2.android.aac.encoder'   (sw)
+    --audio-codec=flac --audio-encoder=c2.android.flac.encoder   (sw)

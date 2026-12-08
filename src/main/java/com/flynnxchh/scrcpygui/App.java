@@ -3,9 +3,11 @@ package com.flynnxchh.scrcpygui;
 import com.flynnxchh.scrcpygui.adb.AdbException;
 import com.flynnxchh.scrcpygui.adb.AdbService;
 import com.flynnxchh.scrcpygui.adb.DeviceWatcher;
+import com.flynnxchh.scrcpygui.scrcpy.CapabilitiesService;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyLauncher;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyVersion;
 import com.flynnxchh.scrcpygui.settings.AppConfig;
+import com.flynnxchh.scrcpygui.settings.SettingsStore;
 import com.flynnxchh.scrcpygui.ui.Dialogs;
 import com.flynnxchh.scrcpygui.ui.LogPanel;
 import com.flynnxchh.scrcpygui.ui.MainController;
@@ -57,7 +59,7 @@ public class App extends Application {
             } catch (UncheckedIOException e) {
                 controller.log().warn("Theme changed but could not be saved: " + e.getMessage());
             }
-        });
+        }, new SettingsStore(config.file().getParent()));
 
         // Sized from the usable screen area (no taskbar), so small or high-DPI screens fit: max = that area,
         // default = 70 % of it, min = 40 % of it. The center column scrolls when the window is very small.
@@ -144,15 +146,16 @@ public class App extends Application {
     /** Re-validating the same folder keeps running mirrors; a different scrcpy or adb replaces the launcher. */
     private void startLauncher(ToolPaths.Resolved resolved) {
         Path adb = config.effectiveAdb(resolved);
+        CapabilitiesService caps = new CapabilitiesService(runner, resolved, adb, controller.log());
         ScrcpyLauncher l = launcher;
         if (l != null && l.scrcpyDir().equals(resolved.scrcpyDir()) && l.adb().equals(adb.toAbsolutePath())) {
-            controller.attachLauncher(l);
+            controller.attachLauncher(l, caps);
             return;
         }
         stopLauncher();
         launcher = new ScrcpyLauncher(runner, resolved, adb, controller.log(), Platform::runLater,
                 controller::onSessionStatus);
-        controller.attachLauncher(launcher);
+        controller.attachLauncher(launcher, caps);
     }
 
     /** Stops every mirror off the FX thread, since stopping can wait up to ~3 s per process. */

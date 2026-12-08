@@ -4,7 +4,7 @@ Source: [`scrcpy-help-v5.0.1.txt`](scrcpy-help-v5.0.1.txt) (output of `scrcpy.ex
 Every flag below appears in that file. Nothing here comes from other docs or memory.
 If the pin changes (CLAUDE.md §4), regenerate both files.
 
-**GUI** column: ✅ = exposed by the GUI per CLAUDE.md §10 · 🔧 = used internally by the app (not a user control) · blank = not exposed.
+**GUI** column: ✅ = exposed by the GUI per CLAUDE.md §10 · 🔧 = used internally by the app (not a user control) · 🕒 = planned (Phase 6 Input section, CLAUDE.md §10) · blank = not exposed.
 
 ## Video
 
@@ -107,13 +107,13 @@ All only meaningful with `--video-source=camera`.
 | `--keep-active` | | |
 | `--screen-off-timeout=seconds` | | |
 | `--no-power-on` | | |
-| `--keyboard=mode`, `-K` | `disabled`, `sdk`, `uhid`, `aoa` | |
-| `--mouse=mode`, `-M` | `disabled`, `sdk`, `uhid`, `aoa` | |
-| `--gamepad=mode`, `-G` | `disabled`, `uhid`, `aoa` | |
+| `--keyboard=mode`, `-K` | `disabled`, `sdk`, `uhid`, `aoa`; no default stated in help | 🕒 Keyboard |
+| `--mouse=mode`, `-M` | `disabled`, `sdk`, `uhid`, `aoa`; no default stated in help | 🕒 Mouse |
+| `--gamepad=mode`, `-G` | `disabled`, `uhid`, `aoa`; no default stated in help | 🕒 Gamepad |
 | `--mouse-bind=xxxx[:xxxx]` | | |
 | `--no-mouse-hover` | | |
-| `--no-key-repeat`, `--prefer-text`, `--raw-key-events`, `--legacy-paste` | | |
-| `--no-clipboard-autosync` | | |
+| `--no-key-repeat`, `--prefer-text`, `--raw-key-events`, `--legacy-paste` | | 🕒 `--prefer-text` / `--raw-key-events` (Text input), `--legacy-paste` |
+| `--no-clipboard-autosync` | | 🕒 Clipboard sync (when off) |
 | `--shortcut-mod=key[+...][,...]` | default `lalt,lsuper` | |
 | `--push-target=path` | default `/sdcard/Download/` | |
 | `--start-app=name` | `?` / `+` prefixes | |

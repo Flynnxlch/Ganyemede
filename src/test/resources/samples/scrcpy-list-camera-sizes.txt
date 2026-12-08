@@ -1,0 +1,17 @@
+scrcpy 5.0.1 <https://github.com/Genymobile/scrcpy>
+INFO: ADB device found:
+INFO:     -->   (usb)  R58M12ABCDE                     device  SM_G975F
+/data/local/tmp/scrcpy-server.jar: 1 file pushed, 0 skipped.
+[server] INFO: Device: [samsung] samsung SM-G975F (Android 12)
+[server] INFO: List of cameras:
+    --camera-id=0    (back, 4032x3024, fps=[15, 24, 30])
+        - 4032x3024
+        - 3840x2160
+        - 1920x1080
+        - 1280x720
+        High speed capture (--camera-high-speed):
+            - 1920x1080 (fps=[120, 240])
+    --camera-id=1    (front, 3264x2448, fps=[15, 30])
+        - 3264x2448
+        - 1920x1080
+        - 640x480

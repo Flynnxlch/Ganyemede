@@ -1,0 +1,8 @@
+scrcpy 5.0.1 <https://github.com/Genymobile/scrcpy>
+INFO: ADB device found:
+INFO:     -->   (usb)  R58M12ABCDE                     device  SM_G975F
+/data/local/tmp/scrcpy-server.jar: 1 file pushed, 0 skipped.
+[server] INFO: Device: [samsung] samsung SM-G975F (Android 12)
+[server] INFO: List of displays:
+    --display-id=0    (1080x2400)
+    --display-id=2    (1920x1080)

@@ -1,0 +1,454 @@
+package com.flynnxchh.scrcpygui.ui;
+
+import atlantafx.base.controls.ToggleSwitch;
+import com.flynnxchh.scrcpygui.scrcpy.DeviceCapabilities;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.AudioCodec;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.AudioSource;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.CaptureOrientation;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.VideoCodec;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.VideoSource;
+import com.flynnxchh.scrcpygui.settings.Preset;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.OptionalInt;
+import java.util.function.Function;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.value.ObservableValue;
+import javafx.fxml.FXML;
+import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.Slider;
+import javafx.scene.control.Spinner;
+import javafx.scene.control.SpinnerValueFactory.IntegerSpinnerValueFactory;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
+import javafx.stage.Window;
+import javafx.util.StringConverter;
+
+/**
+ * Wiring for settings.fxml: controls ⇄ {@link ScrcpyOptions} (CLAUDE.md §10). Holds no device logic; MainController
+ * loads a device's saved options with {@link #load} and listens to {@link #optionsProperty()}.
+ */
+public class SettingsPanelController {
+
+    static final String AUTOMATIC = "Automatic";
+    private static final int CUSTOM_QUALITY = -1;
+
+    @FXML private VBox root;
+    @FXML private ComboBox<Preset> preset;
+    @FXML private Button refreshCaps;
+    @FXML private Button reset;
+    @FXML private ComboBox<Integer> resolution;
+    @FXML private ComboBox<Integer> fps;
+    @FXML private ComboBox<Integer> quality;
+    @FXML private HBox customBitRateRow;
+    @FXML private Slider bitRateSlider;
+    @FXML private Label bitRateLabel;
+    @FXML private ComboBox<VideoCodec> codec;
+    @FXML private ComboBox<String> encoder;
+    @FXML private ComboBox<VideoSource> source;
+    @FXML private Label cameraHint;
+    @FXML private ComboBox<Integer> display;
+    @FXML private ComboBox<CaptureOrientation> orientation;
+    @FXML private CheckBox orientationLock;
+    @FXML private Label audioHint;
+    @FXML private VBox audioSection;
+    @FXML private ToggleSwitch audio;
+    @FXML private VBox audioOptions;
+    @FXML private ComboBox<AudioSource> audioSource;
+    @FXML private ComboBox<AudioCodec> audioCodec;
+    @FXML private ComboBox<Integer> audioBitRate;
+    @FXML private CheckBox alwaysOnTop;
+    @FXML private CheckBox fullscreen;
+    @FXML private CheckBox borderless;
+    @FXML private CheckBox customPosition;
+    @FXML private Spinner<Integer> windowX;
+    @FXML private Spinner<Integer> windowY;
+    @FXML private Button placeNextToApp;
+    @FXML private Spinner<Integer> windowWidth;
+    @FXML private Spinner<Integer> windowHeight;
+    @FXML private ToggleSwitch control;
+    @FXML private CheckBox stayAwake;
+    @FXML private CheckBox showTouches;
+    @FXML private CheckBox turnScreenOff;
+    @FXML private CheckBox powerOffOnClose;
+
+    private final ReadOnlyObjectWrapper<ScrcpyOptions> options = new ReadOnlyObjectWrapper<>(ScrcpyOptions.defaults());
+    /** Fields this panel doesn't show yet (camera, record: Phase 5) are carried over from here. */
+    private ScrcpyOptions base = ScrcpyOptions.defaults();
+    private DeviceCapabilities caps = DeviceCapabilities.EMPTY;
+    private OptionalInt sdk = OptionalInt.empty();
+    private boolean loading; // guard: programmatic changes must not count as user edits (no listener loops)
+    private Runnable onEdited = () -> { };
+    private Preset committedPreset;
+
+    @FXML
+    private void initialize() {
+        preset.getItems().setAll(Preset.values());
+        resolution.getItems().setAll(0, 1920, 1600, 1280, 1024, 720);
+        resolution.setConverter(labels(v -> v == 0 ? "Native" : Integer.toString(v)));
+        fps.getItems().setAll(0, 30, 60, 90, 120);
+        fps.setConverter(labels(v -> v == 0 ? "Unlimited" : Integer.toString(v)));
+        Map<Integer, String> q = new LinkedHashMap<>();
+        q.put(2, "Low (2M)");
+        q.put(4, "Standard (4M)");
+        q.put(8, "Medium (8M)");
+        q.put(16, "High (16M)");
+        q.put(32, "Ultra (32M)");
+        q.put(CUSTOM_QUALITY, "Custom");
+        quality.getItems().setAll(q.keySet());
+        quality.setConverter(labels(q::get));
+        codec.getItems().setAll(VideoCodec.values());
+        codec.setConverter(labels(c -> switch (c) {
+            case H264 -> "H.264";
+            case H265 -> "H.265";
+            case AV1 -> "AV1";
+        }));
+        source.setConverter(labels(s -> s == VideoSource.DISPLAY ? "Display" : "Camera"));
+        display.setConverter(labels(id -> caps.displays().stream().filter(d -> d.id() == id).findFirst()
+                .map(Object::toString).orElse(Integer.toString(id))));
+        orientation.getItems().setAll(CaptureOrientation.values());
+        orientation.setConverter(labels(o -> (o.flag().startsWith("flip") ? "Flip " : "")
+                + o.flag().replace("flip", "") + "°"));
+        audioSource.getItems().setAll(AudioSource.values());
+        audioSource.setConverter(labels(s -> switch (s) {
+            case OUTPUT -> "Output";
+            case PLAYBACK -> "Playback";
+            case MIC -> "Mic";
+        }));
+        audioCodec.getItems().setAll(AudioCodec.values());
+        audioCodec.setConverter(labels(c -> switch (c) {
+            case OPUS -> "Opus";
+            case AAC -> "AAC";
+            case FLAC -> "FLAC";
+            case RAW -> "Raw";
+        }));
+        audioBitRate.getItems().setAll(64, 128, 192, 256);
+        audioBitRate.setConverter(labels(k -> k + "K"));
+        spinner(windowX, -10000, 10000);
+        spinner(windowY, -10000, 10000);
+        spinner(windowWidth, 0, 10000);
+        spinner(windowHeight, 0, 10000);
+
+        bitRateSlider.valueProperty().addListener((o, a, b) -> bitRateLabel.setText(Math.round(b.doubleValue()) + "M"));
+        preset.valueProperty().addListener((o, a, p) -> presetChosen(p));
+        // These two run before the generic edit listener below, so the edit already sees consistent values.
+        codec.valueProperty().addListener((o, a, b) -> quietly(() -> fillEncoders(currentEncoder())));
+        quality.valueProperty().addListener((o, a, chosen) -> {
+            if (chosen != null && chosen == CUSTOM_QUALITY) { // start the slider at the bitrate in use, not an old value
+                quietly(() -> bitRateSlider.setValue(options.get().videoBitRateM()));
+            }
+        });
+        List<ObservableValue<?>> edits = List.of(resolution.valueProperty(), fps.valueProperty(),
+                quality.valueProperty(), bitRateSlider.valueProperty(), codec.valueProperty(),
+                encoder.valueProperty(), source.valueProperty(), display.valueProperty(),
+                orientation.valueProperty(), orientationLock.selectedProperty(), audio.selectedProperty(),
+                audioSource.valueProperty(), audioCodec.valueProperty(), audioBitRate.valueProperty(),
+                alwaysOnTop.selectedProperty(), fullscreen.selectedProperty(), borderless.selectedProperty(),
+                customPosition.selectedProperty(), windowX.valueProperty(), windowY.valueProperty(),
+                windowWidth.valueProperty(), windowHeight.valueProperty(), control.selectedProperty(),
+                stayAwake.selectedProperty(), showTouches.selectedProperty(), turnScreenOff.selectedProperty(),
+                powerOffOnClose.selectedProperty());
+        edits.forEach(v -> v.addListener((o, a, b) -> userEdit()));
+        reset.setOnAction(e -> {
+            load(ScrcpyOptions.defaults(), Preset.CUSTOM);
+            onEdited.run();
+        });
+        placeNextToApp.setOnAction(e -> {
+            Window w = root.getScene().getWindow();
+            // shortcut: JavaFX coordinates are DPI-scaled; check scrcpy lands in the same spot at 150 % in Phase 8.
+            loading = true;
+            customPosition.setSelected(true);
+            windowX.getValueFactory().setValue((int) Math.round(w.getX() + w.getWidth()));
+            windowY.getValueFactory().setValue((int) Math.round(w.getY()));
+            loading = false;
+            userEdit();
+        });
+        load(ScrcpyOptions.defaults(), Preset.CUSTOM);
+    }
+
+    /** Fires after every user change (not after {@link #load}); MainController saves there. */
+    void setOnEdited(Runnable r) {
+        onEdited = r;
+    }
+
+    void setOnRefreshCapabilities(Runnable r) {
+        refreshCaps.setOnAction(e -> r.run());
+    }
+
+    void setRefreshCapabilitiesEnabled(boolean enabled) {
+        refreshCaps.setDisable(!enabled);
+    }
+
+    /** The options as the user set them (before Android-version gating). */
+    ReadOnlyObjectProperty<ScrcpyOptions> optionsProperty() {
+        return options.getReadOnlyProperty();
+    }
+
+    Preset preset() {
+        return preset.getValue();
+    }
+
+    /** Shows {@code o} in the controls without counting it as an edit. */
+    void load(ScrcpyOptions o, Preset p) {
+        loading = true;
+        try {
+            base = o;
+            preset.setValue(p);
+            select(resolution, o.maxSize());
+            select(fps, o.maxFps());
+            boolean known = quality.getItems().contains(o.videoBitRateM());
+            quality.setValue(known ? o.videoBitRateM() : CUSTOM_QUALITY);
+            bitRateSlider.setValue(o.videoBitRateM());
+            codec.setValue(o.videoCodec());
+            fillEncoders(o.videoEncoder().orElse(AUTOMATIC));
+            fillSources(o.videoSource());
+            fillDisplays(o.displayId());
+            orientation.setValue(o.orientation());
+            orientationLock.setSelected(o.orientationLock());
+            audio.setSelected(o.audioEnabled());
+            audioSource.setValue(o.audioSource());
+            audioCodec.setValue(o.audioCodec());
+            select(audioBitRate, o.audioBitRateK());
+            alwaysOnTop.setSelected(o.alwaysOnTop());
+            fullscreen.setSelected(o.fullscreen());
+            borderless.setSelected(o.borderless());
+            customPosition.setSelected(o.windowX().isPresent() || o.windowY().isPresent());
+            windowX.getValueFactory().setValue(o.windowX().orElse(0));
+            windowY.getValueFactory().setValue(o.windowY().orElse(0));
+            windowWidth.getValueFactory().setValue(o.windowWidth());
+            windowHeight.getValueFactory().setValue(o.windowHeight());
+            control.setSelected(o.control());
+            stayAwake.setSelected(o.stayAwake());
+            showTouches.setSelected(o.showTouches());
+            turnScreenOff.setSelected(o.turnScreenOff());
+            powerOffOnClose.setSelected(o.powerOffOnClose());
+        } finally {
+            loading = false;
+        }
+        options.set(read());
+        committedPreset = p;
+        updateEnabled();
+    }
+
+    /**
+     * Device lists and Android version for the selected device. Doesn't count as an edit, so the saved file only
+     * changes when the user does something. Skipped when nothing changed, so an open dropdown isn't disturbed.
+     */
+    void setCapabilities(DeviceCapabilities c, OptionalInt sdkInt) {
+        if (c.equals(caps) && sdkInt.equals(sdk)) {
+            return;
+        }
+        caps = c;
+        sdk = sdkInt;
+        loading = true;
+        try {
+            fillEncoders(currentEncoder());
+            fillSources(source.getValue());
+            fillDisplays(display.getValue() == null ? 0 : display.getValue());
+        } finally {
+            loading = false;
+        }
+        options.set(read());
+        updateEnabled();
+    }
+
+    private void presetChosen(Preset p) {
+        if (loading || p == null) {
+            return;
+        }
+        if (p != Preset.CUSTOM) {
+            loading = true;
+            try {
+                select(resolution, p.maxSize());
+                select(fps, p.maxFps());
+                quality.setValue(p.videoBitRateM());
+                bitRateSlider.setValue(p.videoBitRateM());
+            } finally {
+                loading = false;
+            }
+        }
+        commit();
+    }
+
+    /** §10: editing any control turns the preset into Custom. */
+    private void userEdit() {
+        if (loading) {
+            return;
+        }
+        if (preset.getValue() != Preset.CUSTOM) {
+            loading = true;
+            preset.setValue(Preset.CUSTOM);
+            loading = false;
+        }
+        commit();
+    }
+
+    private void commit() {
+        ScrcpyOptions now = read();
+        updateEnabled();
+        if (now.equals(options.get()) && preset.getValue() == committedPreset) {
+            return; // e.g. a slider drag within the same whole megabit: nothing to save
+        }
+        committedPreset = preset.getValue();
+        options.set(now);
+        onEdited.run();
+    }
+
+    /** The controls as options; camera and record fields come from {@link #base}. */
+    private ScrcpyOptions read() {
+        int bitRate = quality.getValue() == null || quality.getValue() == CUSTOM_QUALITY
+                ? (int) Math.round(bitRateSlider.getValue()) : quality.getValue();
+        String enc = currentEncoder();
+        boolean pos = customPosition.isSelected();
+        return base.toBuilder()
+                .maxSize(orZero(resolution.getValue()))
+                .maxFps(orZero(fps.getValue()))
+                .videoBitRateM(bitRate)
+                .videoCodec(Objects.requireNonNullElse(codec.getValue(), VideoCodec.H264))
+                .videoEncoder(AUTOMATIC.equals(enc) ? null : enc)
+                .videoSource(Objects.requireNonNullElse(source.getValue(), VideoSource.DISPLAY))
+                .displayId(orZero(display.getValue()))
+                .orientation(Objects.requireNonNullElse(orientation.getValue(), CaptureOrientation.DEG_0),
+                        orientationLock.isSelected())
+                .audioEnabled(audio.isSelected())
+                .audioSource(Objects.requireNonNullElse(audioSource.getValue(), AudioSource.OUTPUT))
+                .audioCodec(Objects.requireNonNullElse(audioCodec.getValue(), AudioCodec.OPUS))
+                .audioBitRateK(Objects.requireNonNullElse(audioBitRate.getValue(),
+                        ScrcpyOptions.DEFAULT_AUDIO_BIT_RATE_K))
+                .alwaysOnTop(alwaysOnTop.isSelected())
+                .fullscreen(fullscreen.isSelected())
+                .borderless(borderless.isSelected())
+                .windowPosition(pos ? OptionalInt.of(windowX.getValue()) : OptionalInt.empty(),
+                        pos ? OptionalInt.of(windowY.getValue()) : OptionalInt.empty())
+                .windowSize(windowWidth.getValue(), windowHeight.getValue())
+                .control(control.isSelected())
+                .stayAwake(stayAwake.isSelected())
+                .showTouches(showTouches.isSelected())
+                .turnScreenOff(turnScreenOff.isSelected())
+                .powerOffOnClose(powerOffOnClose.isSelected())
+                .build();
+    }
+
+    private void updateEnabled() {
+        boolean customQuality = quality.getValue() != null && quality.getValue() == CUSTOM_QUALITY;
+        customBitRateRow.setVisible(customQuality);
+        customBitRateRow.setManaged(customQuality);
+        display.setDisable(source.getValue() == VideoSource.CAMERA);
+        boolean audioOk = DeviceCapabilities.audioAllowed(sdk);
+        // Tooltips don't show on disabled controls in JavaFX, so the reason is a visible hint instead.
+        audioHint.setVisible(!audioOk);
+        audioHint.setManaged(!audioOk);
+        audioSection.setDisable(!audioOk);
+        audioOptions.setDisable(!audio.isSelected());
+        boolean cameraOk = DeviceCapabilities.cameraAllowed(sdk);
+        cameraHint.setVisible(!cameraOk);
+        cameraHint.setManaged(!cameraOk);
+        boolean pos = customPosition.isSelected();
+        windowX.setDisable(!pos);
+        windowY.setDisable(!pos);
+    }
+
+    /** Automatic + the device's encoders for the chosen codec. Keeps {@code wanted} if still valid. */
+    private void fillEncoders(String wanted) {
+        List<String> items = new ArrayList<>();
+        items.add(AUTOMATIC);
+        VideoCodec c = Objects.requireNonNullElse(codec.getValue(), VideoCodec.H264);
+        if (caps.encoders().isEmpty()) {
+            // Device not queried (yet): keep the saved choice rather than silently dropping it.
+            if (!AUTOMATIC.equals(wanted)) {
+                items.add(wanted);
+            }
+        } else {
+            items.addAll(caps.encoderNames(c));
+        }
+        encoder.getItems().setAll(items);
+        encoder.setValue(items.contains(wanted) ? wanted : AUTOMATIC);
+    }
+
+    /** Camera only when the device's Android version allows it; otherwise back to Display. */
+    private void fillSources(VideoSource wanted) {
+        boolean cameraOk = DeviceCapabilities.cameraAllowed(sdk);
+        source.getItems().setAll(cameraOk ? List.of(VideoSource.DISPLAY, VideoSource.CAMERA)
+                : List.of(VideoSource.DISPLAY));
+        source.setValue(cameraOk && wanted != null ? wanted : VideoSource.DISPLAY);
+    }
+
+    /** Display 0 + the device's displays, plus the saved id so it isn't lost before the device answers. */
+    private void fillDisplays(int wanted) {
+        List<Integer> ids = new ArrayList<>(List.of(0));
+        caps.displays().forEach(d -> {
+            if (!ids.contains(d.id())) {
+                ids.add(d.id());
+            }
+        });
+        if (!ids.contains(wanted) && caps.displays().isEmpty()) {
+            ids.add(wanted);
+        }
+        display.getItems().setAll(ids);
+        display.setValue(ids.contains(wanted) ? wanted : 0);
+    }
+
+    /** Runs {@code r} with the guard on, unless a load is already in progress (then it isn't needed). */
+    private void quietly(Runnable r) {
+        if (loading) {
+            return;
+        }
+        loading = true;
+        try {
+            r.run();
+        } finally {
+            loading = false;
+        }
+    }
+
+    private String currentEncoder() {
+        return Objects.requireNonNullElse(encoder.getValue(), AUTOMATIC);
+    }
+
+    private static void select(ComboBox<Integer> box, int v) {
+        if (!box.getItems().contains(v)) {
+            box.getItems().add(v); // a value from an older or hand-edited file still shows
+        }
+        box.setValue(v);
+    }
+
+    private static int orZero(Integer v) {
+        return v == null ? 0 : v;
+    }
+
+    private static void spinner(Spinner<Integer> s, int min, int max) {
+        s.setValueFactory(new IntegerSpinnerValueFactory(min, max, 0));
+        // An editable Spinner only commits typed text on Enter; also commit when focus leaves.
+        s.focusedProperty().addListener((o, was, now) -> {
+            if (!now) {
+                try {
+                    s.getValueFactory().setValue(Integer.parseInt(s.getEditor().getText().strip()));
+                } catch (NumberFormatException e) {
+                    s.getEditor().setText(String.valueOf(s.getValue()));
+                }
+            }
+        });
+    }
+
+    private static <T> StringConverter<T> labels(Function<T, String> f) {
+        return new StringConverter<>() {
+            @Override
+            public String toString(T v) {
+                return v == null ? "" : f.apply(v);
+            }
+
+            @Override
+            public T fromString(String s) {
+                return null; // the combos aren't editable
+            }
+        };
+    }
+}

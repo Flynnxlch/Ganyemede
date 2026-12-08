@@ -149,3 +149,13 @@
     -fx-min-width: 28;
     -fx-alignment: center;
 }
+
+/* Settings panel (settings.fxml): a label stacked above its control. */
+.settings-panel .field {
+    -fx-spacing: 4;
+}
+
+.field-hint {
+    -fx-text-fill: -color-fg-muted;
+    -fx-font-size: 0.9em;
+}

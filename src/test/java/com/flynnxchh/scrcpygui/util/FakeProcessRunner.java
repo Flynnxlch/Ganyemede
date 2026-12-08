@@ -27,6 +27,8 @@ public class FakeProcessRunner implements ProcessRunner {
     }
 
     public final List<Call> calls = new ArrayList<>();
+    /** The env of each {@link #run} call, same order as {@link #calls}. */
+    public final List<Map<String, String>> envs = new ArrayList<>();
     public final List<Started> started = new ArrayList<>();
     /** Handed out by {@link #start} in order; an {@link IOException} entry is thrown instead. */
     private final Deque<Object> toStart = new ArrayDeque<>();
@@ -57,6 +59,7 @@ public class FakeProcessRunner implements ProcessRunner {
     public synchronized ProcessResult run(List<String> command, Path workingDir, Map<String, String> env,
                                           Duration timeout) {
         calls.add(new Call(List.copyOf(command), workingDir));
+        envs.add(Map.copyOf(env));
         for (int i = rules.size() - 1; i >= 0; i--) {
             if (rules.get(i).matches().test(command)) {
                 return rules.get(i).result();

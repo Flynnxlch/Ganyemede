@@ -5,13 +5,21 @@ import com.flynnxchh.scrcpygui.adb.AdbService;
 import com.flynnxchh.scrcpygui.adb.Device;
 import com.flynnxchh.scrcpygui.adb.DeviceState;
 import com.flynnxchh.scrcpygui.adb.DeviceWatcher;
+import com.flynnxchh.scrcpygui.scrcpy.CapabilitiesService;
+import com.flynnxchh.scrcpygui.scrcpy.DeviceCapabilities;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyCommandBuilder;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyLauncher;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpySession;
 import com.flynnxchh.scrcpygui.settings.AppConfig;
+import com.flynnxchh.scrcpygui.settings.SettingsStore;
 import com.flynnxchh.scrcpygui.util.ToolValidator;
+import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
@@ -53,12 +61,17 @@ public class MainController {
     @FXML private FontIcon settingsToggleIcon;
     @FXML private Tooltip settingsToggleTip;
     @FXML private ScrollPane settingsPane;
+    @FXML private SettingsPanelController settingsController; // from <fx:include fx:id="settings">
 
     private DevicePanelController devicePanel;
     private SessionPanelController session;
     private ScrcpyLauncher launcher; // null while the tools aren't valid
     private Runnable addDevice; // Wi-Fi dialog; null while the tools aren't valid
     private final DeviceMenu deviceMenu = new DeviceMenu();
+    private SettingsStore store; // set by init()
+    private CapabilitiesService capabilities; // null while the tools aren't valid
+    private String loadedSerial; // whose settings the panel shows; edits are saved to this serial only
+    private final Set<String> fetching = ConcurrentHashMap.newKeySet(); // capability queries in flight
 
     /** Called by FXMLLoader once the @FXML fields are injected. */
     @FXML
@@ -69,6 +82,15 @@ public class MainController {
         devicePanel.selected().addListener((obs, old, now) -> refreshSession());
         startButton.setOnAction(e -> start());
         stopButton.setOnAction(e -> stop());
+        applyButton.setOnAction(e -> apply());
+        settingsController.setOnEdited(this::saveSettings);
+        settingsController.optionsProperty().addListener((o, a, b) -> refreshSession());
+        settingsController.setOnRefreshCapabilities(() -> {
+            Device d = devicePanel.selected().get();
+            if (d != null && capabilities != null) {
+                fetchCapabilities(d, true);
+            }
+        });
         copyCommandButton.setOnAction(e -> {
             ClipboardContent c = new ClipboardContent();
             c.putString(commandPreview.getText());
@@ -92,7 +114,8 @@ public class MainController {
         refreshSession();
     }
 
-    public void init(Runnable onToolPaths, Runnable onToggleTheme) {
+    public void init(Runnable onToolPaths, Runnable onToggleTheme, SettingsStore settingsStore) {
+        store = settingsStore;
         toolPathsButton.setOnAction(e -> onToolPaths.run());
         themeButton.setOnAction(e -> onToggleTheme.run());
     }
@@ -113,13 +136,18 @@ public class MainController {
         refreshButton.setDisable(true);
         addDevice = null;
         launcher = null;
+        capabilities = null;
         devicePanel.setDevices(List.of());
         refreshSession();
     }
 
-    /** Enables Start/Stop with a launcher for the validated scrcpy folder. Call on the FX thread. */
-    public void attachLauncher(ScrcpyLauncher l) {
+    /**
+     * Enables Start/Stop with a launcher for the validated scrcpy folder. A new capabilities service (empty cache)
+     * comes with every validation. Call on the FX thread.
+     */
+    public void attachLauncher(ScrcpyLauncher l, CapabilitiesService caps) {
         launcher = l;
+        capabilities = caps;
         refreshSession();
     }
 
@@ -145,19 +173,99 @@ public class MainController {
         return launcher == null ? ScrcpySession.Status.IDLE : launcher.status(serial);
     }
 
-    /** Card, buttons and preview for the selected device. */
+    /** Card, buttons, settings panel and preview for the selected device. */
     private void refreshSession() {
         Device d = devicePanel.selected().get();
+        syncSettings(d);
         ScrcpySession.Status st = d == null ? ScrcpySession.Status.IDLE : status(d.serial());
         session.show(d, st);
-        startButton.setDisable(launcher == null || d == null || d.state() != DeviceState.DEVICE
-                || st.state() == ScrcpySession.State.STARTING);
+        boolean ready = launcher != null && d != null && d.state() == DeviceState.DEVICE;
+        startButton.setDisable(!ready || st.state() == ScrcpySession.State.STARTING);
         stopButton.setDisable(launcher == null || d == null || !st.state().active());
-        applyButton.setDisable(true); // Phase 4
+        applyButton.setDisable(!ready || st.state() != ScrcpySession.State.RUNNING);
+        settingsController.setRefreshCapabilitiesEnabled(ready && capabilities != null);
         boolean preview = launcher != null && d != null;
-        commandPreview.setText(preview
-                ? ScrcpyCommandBuilder.preview(launcher.command(d, ScrcpyOptions.defaults())) : "");
+        commandPreview.setText(preview ? ScrcpyCommandBuilder.preview(launcher.command(d, options(d))) : "");
         copyCommandButton.setDisable(!preview);
+    }
+
+    /** The panel's options, minus what the device's Android version can't do (§10). */
+    private ScrcpyOptions options(Device d) {
+        return DeviceCapabilities.gate(settingsController.optionsProperty().get(), d.sdkInt());
+    }
+
+    /**
+     * Loads the selected device's saved settings when the selection changes, and keeps its capabilities and
+     * Android version in the panel. No device: the panel keeps working in memory, nothing is saved.
+     */
+    private void syncSettings(Device d) {
+        String serial = d == null ? null : d.serial();
+        CapabilitiesService caps = capabilities;
+        if (d != null) {
+            // Before load(): the encoder/display lists must already belong to this device.
+            settingsController.setCapabilities(caps == null ? DeviceCapabilities.EMPTY
+                    : caps.cached(serial).orElse(DeviceCapabilities.EMPTY), d.sdkInt());
+        }
+        if (!Objects.equals(serial, loadedSerial)) {
+            loadedSerial = serial;
+            SettingsStore.Saved saved = serial == null ? SettingsStore.Saved.DEFAULTS : store.load(serial);
+            settingsController.load(saved.options(), saved.preset()); // fires refreshSession via the listener
+        }
+        if (d != null && caps != null && d.state() == DeviceState.DEVICE && caps.cached(serial).isEmpty()) {
+            fetchCapabilities(d, false);
+        }
+    }
+
+    /** Asks scrcpy for the device's encoders, displays and cameras on a virtual thread (takes a few seconds). */
+    private void fetchCapabilities(Device d, boolean refresh) {
+        CapabilitiesService caps = capabilities;
+        if (caps == null || !fetching.add(d.serial())) {
+            return;
+        }
+        if (refresh) {
+            logPanel.info("Refreshing capabilities of " + d.displayName() + "…");
+        }
+        Thread.ofVirtual().start(() -> {
+            try {
+                DeviceCapabilities c = refresh ? caps.refresh(d) : caps.get(d);
+                Platform.runLater(() -> {
+                    Device now = devicePanel.selected().get();
+                    if (now != null && now.serial().equals(d.serial())) { // the user may have moved on
+                        settingsController.setCapabilities(c, now.sdkInt());
+                    }
+                });
+            } catch (RuntimeException e) {
+                logPanel.warn("Could not read capabilities of " + d.serial() + ": " + e);
+            } finally {
+                fetching.remove(d.serial());
+            }
+        });
+    }
+
+    private void saveSettings() {
+        if (loadedSerial == null) {
+            return;
+        }
+        try {
+            store.save(loadedSerial, settingsController.optionsProperty().get(), settingsController.preset());
+        } catch (UncheckedIOException e) {
+            logPanel.warn("Settings changed but could not be saved: " + e.getMessage());
+        }
+    }
+
+    /** Restart with the new flags (§8). No confirmation: the user asked for exactly this. */
+    private void apply() {
+        Device d = devicePanel.selected().get();
+        ScrcpyLauncher l = launcher;
+        if (d == null || l == null) {
+            return;
+        }
+        saveSettings();
+        ScrcpyOptions o = options(d);
+        applyButton.setDisable(true);
+        startButton.setDisable(true);
+        logPanel.info("Applying settings to " + d.displayName() + ": restarting scrcpy.");
+        Thread.ofVirtual().start(() -> l.start(d, o));
     }
 
     private void start() {
@@ -177,8 +285,9 @@ public class MainController {
                 return;
             }
         }
+        ScrcpyOptions o = options(d);
         startButton.setDisable(true); // until the STARTING status arrives, so a double click can't start twice
-        Thread.ofVirtual().start(() -> l.start(d, ScrcpyOptions.defaults()));
+        Thread.ofVirtual().start(() -> l.start(d, o));
     }
 
     private void stop() {
