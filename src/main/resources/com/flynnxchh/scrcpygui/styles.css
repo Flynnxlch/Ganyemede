@@ -35,3 +35,34 @@
 .log-area {
     -fx-font-family: "Consolas", monospace;
 }
+
+/* Device state badges (DeviceState.badgeClass) */
+.status-badge.badge-success {
+    -fx-background-color: -color-success-muted;
+}
+
+.status-badge.badge-warning {
+    -fx-background-color: -color-warning-muted;
+}
+
+.status-badge.badge-danger {
+    -fx-background-color: -color-danger-muted;
+}
+
+.status-badge.badge-neutral {
+    -fx-background-color: -color-neutral-muted;
+}
+
+.device-hint {
+    -fx-text-fill: -color-warning-fg;
+    -fx-font-size: 0.9em;
+}
+
+.hint-banner {
+    -fx-background-color: -color-warning-subtle;
+    -fx-border-color: -color-warning-muted;
+    -fx-text-fill: -color-fg-default;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 8 12 8 12;
+}

@@ -1,0 +1,2 @@
+10.120.45.0/24 dev rmnet_data0 proto kernel scope link src 10.120.45.17
+192.168.1.0/24 dev wlan0 proto kernel scope link src 192.168.1.25

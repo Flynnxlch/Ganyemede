@@ -22,13 +22,13 @@
 
     <top>
         <ToolBar>
-            <Button disable="true" styleClass="button-icon, flat" accessibleText="Refresh devices">
+            <Button fx:id="refreshButton" disable="true" styleClass="button-icon, flat" accessibleText="Refresh devices">
                 <graphic><FontIcon iconLiteral="mdmz-refresh"/></graphic>
-                <tooltip><Tooltip text="Refresh devices (Phase 2)"/></tooltip>
+                <tooltip><Tooltip text="Refresh devices"/></tooltip>
             </Button>
-            <Button disable="true" styleClass="button-icon, flat" accessibleText="Connect over Wi-Fi">
+            <Button fx:id="wifiButton" disable="true" styleClass="button-icon, flat" accessibleText="Connect over Wi-Fi">
                 <graphic><FontIcon iconLiteral="mdmz-wifi"/></graphic>
-                <tooltip><Tooltip text="Connect over Wi-Fi (Phase 2)"/></tooltip>
+                <tooltip><Tooltip text="Connect over Wi-Fi"/></tooltip>
             </Button>
             <Pane HBox.hgrow="ALWAYS"/>
             <Button fx:id="toolPathsButton" styleClass="button-icon, flat" accessibleText="Tool paths">
@@ -57,19 +57,21 @@
                 <header>
                     <HBox spacing="12" alignment="CENTER_LEFT">
                         <FontIcon iconLiteral="mdmz-phone_android" iconSize="28"/>
-                        <Label text="No device selected" styleClass="title-3"/>
+                        <Label fx:id="sessionTitle" text="No device selected" styleClass="title-3"/>
                         <Pane HBox.hgrow="ALWAYS"/>
-                        <Label text="Idle" styleClass="status-badge"/>
+                        <Label fx:id="sessionBadge" text="Idle" styleClass="status-badge"/>
                     </HBox>
                 </header>
                 <body>
                     <GridPane hgap="16" vgap="8">
                         <Label text="Model" styleClass="text-muted" GridPane.rowIndex="0"/>
-                        <Label text="—" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+                        <Label fx:id="modelValue" text="—" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
                         <Label text="Serial" styleClass="text-muted" GridPane.rowIndex="1"/>
-                        <Label text="—" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+                        <Label fx:id="serialValue" text="—" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
                         <Label text="Android" styleClass="text-muted" GridPane.rowIndex="2"/>
-                        <Label text="—" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+                        <Label fx:id="androidValue" text="—" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+                        <Label fx:id="sessionHint" wrapText="true" visible="false" managed="false" styleClass="hint-banner"
+                               GridPane.columnIndex="0" GridPane.rowIndex="3" GridPane.columnSpan="2"/>
                     </GridPane>
                 </body>
                 <footer>

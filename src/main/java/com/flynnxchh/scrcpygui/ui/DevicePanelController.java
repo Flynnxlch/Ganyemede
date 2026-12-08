@@ -1,0 +1,92 @@
+package com.flynnxchh.scrcpygui.ui;
+
+import atlantafx.base.theme.Styles;
+import com.flynnxchh.scrcpygui.adb.Device;
+import com.flynnxchh.scrcpygui.adb.DeviceState;
+import java.util.List;
+import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.geometry.Pos;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+import org.kordamp.ikonli.javafx.FontIcon;
+
+/** The device list on the left: custom cells, and keeps the selection by serial when the list is replaced. */
+final class DevicePanelController {
+
+    private final ListView<Device> list;
+
+    DevicePanelController(ListView<Device> list) {
+        this.list = list;
+        list.setCellFactory(v -> new DeviceCell());
+    }
+
+    ReadOnlyObjectProperty<Device> selected() {
+        return list.getSelectionModel().selectedItemProperty();
+    }
+
+    List<Device> devices() {
+        return List.copyOf(list.getItems());
+    }
+
+    /** Replaces the list; the same serial stays selected, or the selection clears if it disconnected. */
+    void setDevices(List<Device> devices) {
+        Device before = list.getSelectionModel().getSelectedItem();
+        list.getItems().setAll(devices);
+        list.getSelectionModel().clearSelection();
+        if (before != null) {
+            for (int i = 0; i < devices.size(); i++) {
+                if (devices.get(i).serial().equals(before.serial())) {
+                    list.getSelectionModel().select(i);
+                    break;
+                }
+            }
+        }
+    }
+
+    private static final class DeviceCell extends ListCell<Device> {
+        private final FontIcon icon = new FontIcon();
+        private final Label name = new Label();
+        private final Label serial = new Label();
+        private final Label hint = new Label();
+        private final Label badge = new Label();
+        private final HBox root;
+
+        DeviceCell() {
+            serial.getStyleClass().addAll(Styles.TEXT_MUTED, Styles.TEXT_SMALL);
+            name.getStyleClass().add(Styles.TEXT_BOLD);
+            hint.getStyleClass().add("device-hint");
+            hint.setWrapText(true);
+            badge.getStyleClass().add("status-badge");
+            VBox text = new VBox(2, name, serial, hint);
+            HBox.setHgrow(text, Priority.ALWAYS);
+            root = new HBox(10, icon, text, badge);
+            root.setAlignment(Pos.CENTER_LEFT);
+            setPrefWidth(0); // lets the cell follow the list width so the hint wraps instead of scrolling sideways
+        }
+
+        @Override
+        protected void updateItem(Device d, boolean empty) {
+            super.updateItem(d, empty);
+            if (empty || d == null) {
+                setGraphic(null);
+                return;
+            }
+            icon.setIconLiteral(d.wifi() ? "mdmz-wifi" : "mdmz-usb");
+            name.setText(d.displayName());
+            serial.setText(d.serial());
+            badge.setText(d.state().label());
+            badge.getStyleClass().removeIf(c -> c.startsWith("badge-"));
+            badge.getStyleClass().add(d.state().badgeClass());
+            String h = d.state() == DeviceState.DEVICE ? "" : d.state().hint().orElse("");
+            hint.setText(h);
+            hint.setVisible(!h.isEmpty());
+            hint.setManaged(!h.isEmpty());
+            setAccessibleText(d.displayName() + ", " + d.state().label() + (h.isEmpty() ? "" : ". " + h));
+            setGraphic(root);
+        }
+    }
+}

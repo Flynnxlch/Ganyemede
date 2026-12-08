@@ -1,5 +1,7 @@
 package com.flynnxchh.scrcpygui;
 
+import com.flynnxchh.scrcpygui.adb.AdbService;
+import com.flynnxchh.scrcpygui.adb.DeviceWatcher;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyVersion;
 import com.flynnxchh.scrcpygui.settings.AppConfig;
 import com.flynnxchh.scrcpygui.ui.Dialogs;
@@ -11,6 +13,7 @@ import com.flynnxchh.scrcpygui.util.ToolPaths;
 import com.flynnxchh.scrcpygui.util.ToolValidator;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -25,11 +28,13 @@ import javafx.stage.Stage;
 public class App extends Application {
 
     private final AtomicBoolean shutDown = new AtomicBoolean();
-    private final ToolValidator validator = new ToolValidator(new SystemProcessRunner());
+    private final SystemProcessRunner runner = new SystemProcessRunner();
+    private final ToolValidator validator = new ToolValidator(runner);
 
     private AppConfig config;
     private MainController controller;
     private Dialogs dialogs;
+    private volatile DeviceWatcher watcher; // written on the FX thread, also read by the shutdown hook
 
     @Override
     public void start(Stage stage) throws Exception {
@@ -71,9 +76,11 @@ public class App extends Application {
         log.info("Checking tools…");
         Thread.ofVirtual().start(() -> {
             ToolValidator.Result result;
+            Optional<ToolPaths.Resolved> resolved;
             try {
-                result = validator.validate(ToolPaths.resolve(config.scrcpyDir(), ToolPaths.runningAppDir(),
-                        Path.of("").toAbsolutePath()), config);
+                resolved = ToolPaths.resolve(config.scrcpyDir(), ToolPaths.runningAppDir(),
+                        Path.of("").toAbsolutePath());
+                result = validator.validate(resolved, config);
             } catch (RuntimeException e) {
                 log.error("Tool check failed: " + e);
                 return;
@@ -85,11 +92,33 @@ public class App extends Application {
             }
             Platform.runLater(() -> {
                 controller.showToolStatus(result);
-                if (!result.ok()) {
+                if (result.ok()) {
+                    startWatcher(resolved.orElseThrow());
+                } else {
+                    stopWatcher();
+                    controller.detachAdb();
                     dialogs.showMissingTools(result, true);
                 }
             });
         });
+    }
+
+    /** (Re)starts device polling with the adb of a validated scrcpy folder. FX thread. */
+    private void startWatcher(ToolPaths.Resolved resolved) {
+        stopWatcher();
+        AdbService adb = new AdbService(runner, config.effectiveAdb(resolved), resolved.scrcpyDir());
+        watcher = new DeviceWatcher(adb, controller.log(), Platform::runLater, controller::showDevices);
+        controller.attachAdb(adb, watcher);
+        watcher.start();
+        controller.log().info("Watching for devices with " + config.effectiveAdb(resolved));
+    }
+
+    private void stopWatcher() {
+        DeviceWatcher w = watcher;
+        if (w != null) {
+            w.stop();
+            watcher = null;
+        }
     }
 
     /** Called by the window close and the JVM shutdown hook; safe to run more than once. */
@@ -97,6 +126,7 @@ public class App extends Application {
         if (!shutDown.compareAndSet(false, true)) {
             return;
         }
+        stopWatcher(); // the adb server itself stays running (§8)
         // Phase 3: ScrcpyLauncher.stopAll()
     }
 

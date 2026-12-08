@@ -1,6 +1,7 @@
 package com.flynnxchh.scrcpygui.ui;
 
 import atlantafx.base.theme.Styles;
+import com.flynnxchh.scrcpygui.util.LogSink;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import javafx.application.Platform;
@@ -16,8 +17,9 @@ import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.material2.Material2AL;
 
 /** Collapsible, read-only log at the bottom of the window. {@link #append} is safe from any thread. */
-public class LogPanel extends TitledPane {
+public class LogPanel extends TitledPane implements LogSink {
 
+    static final int MAX_LINES = 500;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     private final TextArea area = new TextArea();
@@ -48,26 +50,29 @@ public class LogPanel extends TitledPane {
     }
 
     /** Something happening or a status detail. */
+    @Override
     public void info(String line) {
         write("[INFO] ", line, false);
     }
 
     /** An action finished successfully. */
+    @Override
     public void ok(String line) {
         write("[OK]   ", line, false);
     }
 
     /** Something went partly wrong but the app carries on. Opens the panel so it's seen. */
+    @Override
     public void warn(String line) {
         write("[WARN] ", line, true);
     }
 
     /** An action failed. Opens the panel so it's seen. */
+    @Override
     public void error(String line) {
         write("[ERROR]", line, true);
     }
 
-    // shortcut: the log grows without limit; trim old lines if Phase 2+ logging gets chatty.
     /** Appends one timestamped line and scrolls to it. Safe from any thread: hops to the FX thread itself. */
     private void write(String tag, String line, boolean reveal) {
         if (!Platform.isFxApplicationThread()) {
@@ -78,6 +83,21 @@ public class LogPanel extends TitledPane {
             setExpanded(true);
         }
         area.appendText(LocalTime.now().format(TIME) + "  " + tag + " " + line + "\n");
+        trimOldest();
         area.setScrollTop(Double.MAX_VALUE);
+    }
+
+    /** Keeps the last {@link #MAX_LINES} lines so a long session doesn't grow the TextArea without limit. */
+    private void trimOldest() {
+        String text = area.getText();
+        int excess = (int) text.chars().filter(c -> c == '\n').count() - MAX_LINES;
+        if (excess <= 0) {
+            return;
+        }
+        int cut = -1;
+        for (int i = 0; i < excess; i++) {
+            cut = text.indexOf('\n', cut + 1);
+        }
+        area.deleteText(0, cut + 1);
     }
 }
