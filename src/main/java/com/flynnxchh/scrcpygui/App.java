@@ -3,6 +3,7 @@ package com.flynnxchh.scrcpygui;
 import com.flynnxchh.scrcpygui.adb.AdbException;
 import com.flynnxchh.scrcpygui.adb.AdbService;
 import com.flynnxchh.scrcpygui.adb.DeviceWatcher;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyLauncher;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyVersion;
 import com.flynnxchh.scrcpygui.settings.AppConfig;
 import com.flynnxchh.scrcpygui.ui.Dialogs;
@@ -37,6 +38,7 @@ public class App extends Application {
     private MainController controller;
     private Dialogs dialogs;
     private volatile DeviceWatcher watcher; // written on the FX thread, also read by the shutdown hook
+    private volatile ScrcpyLauncher launcher; // same
 
     @Override
     public void start(Stage stage) throws Exception {
@@ -98,6 +100,7 @@ public class App extends Application {
                     startWatcher(resolved.orElseThrow());
                 } else {
                     stopWatcher();
+                    stopLauncher();
                     controller.detachAdb();
                     dialogs.showMissingTools(result, true);
                 }
@@ -112,6 +115,7 @@ public class App extends Application {
         watcher = new DeviceWatcher(adb, controller.log(), Platform::runLater, controller::showDevices);
         controller.attachAdb(adb, watcher, config);
         watcher.start();
+        startLauncher(resolved);
         controller.log().info("Watching for devices with " + config.effectiveAdb(resolved));
         if (config.wifiAutoReconnect() && !config.wifiAddresses().isEmpty()) {
             reconnectWifi(adb, watcher, config.wifiAddresses());
@@ -134,6 +138,29 @@ public class App extends Application {
         });
     }
 
+    /** Re-validating the same folder keeps running mirrors; a different scrcpy or adb replaces the launcher. */
+    private void startLauncher(ToolPaths.Resolved resolved) {
+        Path adb = config.effectiveAdb(resolved);
+        ScrcpyLauncher l = launcher;
+        if (l != null && l.scrcpyDir().equals(resolved.scrcpyDir()) && l.adb().equals(adb.toAbsolutePath())) {
+            controller.attachLauncher(l);
+            return;
+        }
+        stopLauncher();
+        launcher = new ScrcpyLauncher(runner, resolved, adb, controller.log(), Platform::runLater,
+                controller::onSessionStatus);
+        controller.attachLauncher(launcher);
+    }
+
+    /** Stops every mirror off the FX thread, since stopping can wait up to ~3 s per process. */
+    private void stopLauncher() {
+        ScrcpyLauncher l = launcher;
+        launcher = null;
+        if (l != null) {
+            Thread.ofVirtual().start(l::stopAll);
+        }
+    }
+
     private void stopWatcher() {
         DeviceWatcher w = watcher;
         if (w != null) {
@@ -148,7 +175,10 @@ public class App extends Application {
             return;
         }
         stopWatcher(); // the adb server itself stays running (§8)
-        // Phase 3: ScrcpyLauncher.stopAll()
+        ScrcpyLauncher l = launcher;
+        if (l != null) {
+            l.stopAll(); // blocking on purpose: no scrcpy window may outlive the app
+        }
     }
 
     public static void main(String[] args) {

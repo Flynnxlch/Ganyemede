@@ -8,6 +8,7 @@
 <?import javafx.scene.control.ListView?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.ToolBar?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
@@ -76,18 +77,29 @@
                 </body>
                 <footer>
                     <HBox spacing="8">
-                        <Button text="Start" disable="true" styleClass="accent">
+                        <Button fx:id="startButton" text="Start" disable="true" styleClass="accent">
                             <graphic><FontIcon iconLiteral="mdmz-play_arrow"/></graphic>
                         </Button>
-                        <Button text="Stop" disable="true" styleClass="button-outlined">
+                        <Button fx:id="stopButton" text="Stop" disable="true" styleClass="button-outlined">
                             <graphic><FontIcon iconLiteral="mdmz-stop"/></graphic>
                         </Button>
-                        <Button text="Apply" disable="true">
+                        <Button fx:id="applyButton" text="Apply" disable="true">
                             <graphic><FontIcon iconLiteral="mdal-check"/></graphic>
                         </Button>
                     </HBox>
                 </footer>
             </Card>
+            <VBox spacing="6">
+                <Label text="Command preview" styleClass="text-muted"/>
+                <HBox spacing="8" alignment="CENTER_LEFT">
+                    <TextField fx:id="commandPreview" editable="false" HBox.hgrow="ALWAYS" styleClass="command-preview"
+                               promptText="Select a device to see the scrcpy command" accessibleText="Command preview"/>
+                    <Button fx:id="copyCommandButton" disable="true" styleClass="button-icon, flat" accessibleText="Copy command">
+                        <graphic><FontIcon iconLiteral="mdal-content_copy"/></graphic>
+                        <tooltip><Tooltip text="Copy command"/></tooltip>
+                    </Button>
+                </HBox>
+            </VBox>
             <Label fx:id="toolStatus" text="Checking tools…" wrapText="true" styleClass="text-muted"/>
         </VBox>
     </center>

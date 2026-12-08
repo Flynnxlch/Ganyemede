@@ -2,12 +2,16 @@ package com.flynnxchh.scrcpygui.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -46,5 +50,32 @@ class SystemProcessRunnerTest {
 
         assertEquals(-1, r.exitCode());
         assertFalse(r.stderr().isEmpty());
+    }
+
+    @Test
+    void start_mergesStderr_passesEnv_andReportsExit() throws Exception {
+        RunningProcess p = runner.start(List.of("cmd", "/c", "echo %ADB% 1>&2"), here, Map.of("ADB", "C:/x/adb.exe"));
+
+        String out = new String(p.output().readAllBytes(), StandardCharsets.UTF_8);
+        assertEquals("C:/x/adb.exe", out.strip());
+        assertEquals(0, p.onExit().get(10, TimeUnit.SECONDS));
+        assertFalse(p.isAlive());
+    }
+
+    @Test
+    void start_destroyEndsALongProcess() throws Exception {
+        RunningProcess p = runner.start(List.of("ping", "-n", "30", "127.0.0.1"), here, Map.of());
+        assertTrue(p.isAlive());
+
+        p.destroy();
+
+        p.onExit().get(10, TimeUnit.SECONDS);
+        assertFalse(p.isAlive());
+    }
+
+    @Test
+    void start_missingExecutable_throws() {
+        assertThrows(IOException.class,
+                () -> runner.start(List.of(here.resolve("no such tool.exe").toString()), here, Map.of()));
     }
 }

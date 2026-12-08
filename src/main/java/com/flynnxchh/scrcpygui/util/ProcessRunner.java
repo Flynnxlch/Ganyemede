@@ -1,5 +1,6 @@
 package com.flynnxchh.scrcpygui.util;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -15,4 +16,13 @@ public interface ProcessRunner {
      * @param env extra environment variables added to the inherited ones
      */
     ProcessResult run(List<String> command, Path workingDir, Map<String, String> env, Duration timeout);
+
+    /**
+     * Starts a long-running {@code command} (scrcpy) and returns at once. stdin is closed and stderr is merged
+     * into {@link RunningProcess#output()}.
+     *
+     * @param env extra environment variables added to the inherited ones
+     * @throws IOException if the process can't be started (missing exe, missing DLL…)
+     */
+    RunningProcess start(List<String> command, Path workingDir, Map<String, String> env) throws IOException;
 }

@@ -1,8 +1,11 @@
 package com.flynnxchh.scrcpygui.util;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
@@ -16,10 +19,17 @@ public class FakeProcessRunner implements ProcessRunner {
     public record Call(List<String> command, Path workingDir) {
     }
 
+    /** One {@link #start} call. */
+    public record Started(List<String> command, Path workingDir, Map<String, String> env) {
+    }
+
     private record Rule(Predicate<List<String>> matches, ProcessResult result) {
     }
 
     public final List<Call> calls = new ArrayList<>();
+    public final List<Started> started = new ArrayList<>();
+    /** Handed out by {@link #start} in order; an {@link IOException} entry is thrown instead. */
+    private final Deque<Object> toStart = new ArrayDeque<>();
     private final List<Rule> rules = new ArrayList<>();
 
     /** Any call to the executable named {@code exeName} (e.g. "adb.exe"). */
@@ -53,5 +63,28 @@ public class FakeProcessRunner implements ProcessRunner {
             }
         }
         return new ProcessResult(-1, "", "not stubbed: " + command, false);
+    }
+
+    /** Queues the next process {@link #start} returns. */
+    public synchronized FakeProcessRunner nextStart(FakeProcess p) {
+        toStart.add(p);
+        return this;
+    }
+
+    /** Makes the next {@link #start} fail, like a missing exe. */
+    public synchronized FakeProcessRunner nextStartFails(IOException e) {
+        toStart.add(e);
+        return this;
+    }
+
+    @Override
+    public synchronized RunningProcess start(List<String> command, Path workingDir, Map<String, String> env)
+            throws IOException {
+        started.add(new Started(List.copyOf(command), workingDir, Map.copyOf(env)));
+        Object next = toStart.poll();
+        if (next instanceof IOException e) {
+            throw e;
+        }
+        return next != null ? (FakeProcess) next : new FakeProcess("");
     }
 }

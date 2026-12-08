@@ -61,6 +61,28 @@ public final class SystemProcessRunner implements ProcessRunner {
         return result;
     }
 
+    @Override
+    public RunningProcess start(List<String> command, Path workingDir, Map<String, String> env) throws IOException {
+        LOG.log(System.Logger.Level.INFO, "Start: " + command + " in " + workingDir);
+        ProcessBuilder pb = new ProcessBuilder(command).directory(workingDir.toFile()).redirectErrorStream(true);
+        pb.environment().putAll(env);
+        Process p = pb.start();
+        try {
+            p.getOutputStream().close();
+        } catch (IOException ignored) {
+            // already exited; nothing to close
+        }
+        p.onExit().thenAccept(done -> LOG.log(System.Logger.Level.INFO,
+                "Exit " + done.exitValue() + ": " + command.get(0) + " (pid " + done.pid() + ")"));
+        return new RunningProcess() {
+            public InputStream output() { return p.getInputStream(); }
+            public CompletableFuture<Integer> onExit() { return p.onExit().thenApply(Process::exitValue); }
+            public boolean isAlive() { return p.isAlive(); }
+            public void destroy() { p.destroy(); }
+            public void destroyForcibly() { p.destroyForcibly(); }
+        };
+    }
+
     private static String read(InputStream in) {
         try (in) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);

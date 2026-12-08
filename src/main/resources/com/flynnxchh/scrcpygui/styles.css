@@ -66,3 +66,9 @@
     -fx-border-radius: 6;
     -fx-padding: 8 12 8 12;
 }
+
+.command-preview {
+    -fx-font-family: "Consolas", monospace;
+    -fx-background-color: -color-bg-subtle;
+    -fx-text-fill: -color-fg-default;
+}

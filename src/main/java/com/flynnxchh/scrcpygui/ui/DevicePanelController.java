@@ -3,6 +3,8 @@ package com.flynnxchh.scrcpygui.ui;
 import atlantafx.base.theme.Styles;
 import com.flynnxchh.scrcpygui.adb.Device;
 import com.flynnxchh.scrcpygui.adb.DeviceState;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpySession;
+import java.util.function.Function;
 import java.util.List;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.geometry.Pos;
@@ -19,9 +21,15 @@ final class DevicePanelController {
 
     private final ListView<Device> list;
 
-    DevicePanelController(ListView<Device> list) {
+    /** @param sessionState session state per serial, so mirroring devices show "Running" */
+    DevicePanelController(ListView<Device> list, Function<String, ScrcpySession.State> sessionState) {
         this.list = list;
-        list.setCellFactory(v -> new DeviceCell());
+        list.setCellFactory(v -> new DeviceCell(sessionState));
+    }
+
+    /** Redraws the cells after a session state change. */
+    void refreshCells() {
+        list.refresh();
     }
 
     ReadOnlyObjectProperty<Device> selected() {
@@ -54,8 +62,10 @@ final class DevicePanelController {
         private final Label hint = new Label();
         private final Label badge = new Label();
         private final HBox root;
+        private final Function<String, ScrcpySession.State> sessionState;
 
-        DeviceCell() {
+        DeviceCell(Function<String, ScrcpySession.State> sessionState) {
+            this.sessionState = sessionState;
             serial.getStyleClass().addAll(Styles.TEXT_MUTED, Styles.TEXT_SMALL);
             name.getStyleClass().add(Styles.TEXT_BOLD);
             hint.getStyleClass().add("device-hint");
@@ -78,14 +88,15 @@ final class DevicePanelController {
             icon.setIconLiteral(d.wifi() ? "mdmz-wifi" : "mdmz-usb");
             name.setText(d.displayName());
             serial.setText(d.serial());
-            badge.setText(d.state().label());
+            boolean running = sessionState.apply(d.serial()) == ScrcpySession.State.RUNNING;
+            badge.setText(running ? "Running" : d.state().label());
             badge.getStyleClass().removeIf(c -> c.startsWith("badge-"));
-            badge.getStyleClass().add(d.state().badgeClass());
+            badge.getStyleClass().add(running ? "badge-success" : d.state().badgeClass());
             String h = d.state() == DeviceState.DEVICE ? "" : d.state().hint().orElse("");
             hint.setText(h);
             hint.setVisible(!h.isEmpty());
             hint.setManaged(!h.isEmpty());
-            setAccessibleText(d.displayName() + ", " + d.state().label() + (h.isEmpty() ? "" : ". " + h));
+            setAccessibleText(d.displayName() + ", " + badge.getText() + (h.isEmpty() ? "" : ". " + h));
             setGraphic(root);
         }
     }

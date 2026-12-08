@@ -3,14 +3,24 @@ package com.flynnxchh.scrcpygui.ui;
 import atlantafx.base.theme.Styles;
 import com.flynnxchh.scrcpygui.adb.AdbService;
 import com.flynnxchh.scrcpygui.adb.Device;
+import com.flynnxchh.scrcpygui.adb.DeviceState;
 import com.flynnxchh.scrcpygui.adb.DeviceWatcher;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyCommandBuilder;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyLauncher;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpySession;
 import com.flynnxchh.scrcpygui.settings.AppConfig;
 import com.flynnxchh.scrcpygui.util.ToolValidator;
 import java.util.List;
 import javafx.fxml.FXML;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
+import javafx.scene.control.TextField;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
 
 /** Wiring for main.fxml only; logic lives in services (CLAUDE.md §12). */
 public class MainController {
@@ -27,17 +37,33 @@ public class MainController {
     @FXML private Label androidValue;
     @FXML private Label sessionHint;
     @FXML private Label toolStatus;
+    @FXML private Button startButton;
+    @FXML private Button stopButton;
+    @FXML private Button applyButton;
+    @FXML private TextField commandPreview;
+    @FXML private Button copyCommandButton;
     @FXML private LogPanel logPanel;
 
     private DevicePanelController devicePanel;
+    private SessionPanelController session;
+    private ScrcpyLauncher launcher; // null while the tools aren't valid
 
     /** Called by FXMLLoader once the @FXML fields are injected. */
     @FXML
     private void initialize() {
-        devicePanel = new DevicePanelController(deviceList);
-        SessionPanelController session = new SessionPanelController(sessionTitle, sessionBadge, modelValue,
+        devicePanel = new DevicePanelController(deviceList, s -> status(s).state());
+        session = new SessionPanelController(sessionTitle, sessionBadge, modelValue,
                 serialValue, androidValue, sessionHint);
-        devicePanel.selected().addListener((obs, old, now) -> session.show(now));
+        devicePanel.selected().addListener((obs, old, now) -> refreshSession());
+        startButton.setOnAction(e -> start());
+        stopButton.setOnAction(e -> stop());
+        copyCommandButton.setOnAction(e -> {
+            ClipboardContent c = new ClipboardContent();
+            c.putString(commandPreview.getText());
+            Clipboard.getSystemClipboard().setContent(c);
+            logPanel.ok("Command copied.");
+        });
+        refreshSession();
     }
 
     public void init(Runnable onToolPaths, Runnable onToggleTheme) {
@@ -57,16 +83,81 @@ public class MainController {
         wifiButton.setDisable(false);
     }
 
-    /** Tools are not usable: disable adb actions and empty the list. Call on the FX thread. */
+    /** Tools are not usable: disable adb and scrcpy actions and empty the list. Call on the FX thread. */
     public void detachAdb() {
         refreshButton.setDisable(true);
         wifiButton.setDisable(true);
+        launcher = null;
         devicePanel.setDevices(List.of());
+        refreshSession();
+    }
+
+    /** Enables Start/Stop with a launcher for the validated scrcpy folder. Call on the FX thread. */
+    public void attachLauncher(ScrcpyLauncher l) {
+        launcher = l;
+        refreshSession();
     }
 
     /** Receives each changed list from {@link DeviceWatcher}. Call on the FX thread. */
     public void showDevices(List<Device> devices) {
         devicePanel.setDevices(devices);
+        refreshSession(); // the selected device's state may have changed without the selection changing
+    }
+
+    /** A session changed state ({@link ScrcpyLauncher} listener). Call on the FX thread. */
+    public void onSessionStatus(String serial, ScrcpySession.Status st) {
+        devicePanel.refreshCells();
+        refreshSession();
+    }
+
+    private ScrcpySession.Status status(String serial) {
+        return launcher == null ? ScrcpySession.Status.IDLE : launcher.status(serial);
+    }
+
+    /** Card, buttons and preview for the selected device. */
+    private void refreshSession() {
+        Device d = devicePanel.selected().get();
+        ScrcpySession.Status st = d == null ? ScrcpySession.Status.IDLE : status(d.serial());
+        session.show(d, st);
+        startButton.setDisable(launcher == null || d == null || d.state() != DeviceState.DEVICE
+                || st.state() == ScrcpySession.State.STARTING);
+        stopButton.setDisable(launcher == null || d == null || !st.state().active());
+        applyButton.setDisable(true); // Phase 4
+        boolean preview = launcher != null && d != null;
+        commandPreview.setText(preview
+                ? ScrcpyCommandBuilder.preview(launcher.command(d, ScrcpyOptions.defaults())) : "");
+        copyCommandButton.setDisable(!preview);
+    }
+
+    private void start() {
+        Device d = devicePanel.selected().get();
+        ScrcpyLauncher l = launcher;
+        if (d == null || l == null) {
+            return;
+        }
+        if (l.isRunning(d.serial())) {
+            Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
+                    "scrcpy is already mirroring this device. Stop it and start again?", ButtonType.OK,
+                    ButtonType.CANCEL);
+            confirm.initOwner(startButton.getScene().getWindow());
+            confirm.setTitle("Restart mirroring");
+            confirm.setHeaderText("Restart mirroring on " + d.displayName() + "?");
+            if (confirm.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
+                return;
+            }
+        }
+        startButton.setDisable(true); // until the STARTING status arrives, so a double click can't start twice
+        Thread.ofVirtual().start(() -> l.start(d, ScrcpyOptions.defaults()));
+    }
+
+    private void stop() {
+        Device d = devicePanel.selected().get();
+        ScrcpyLauncher l = launcher;
+        if (d == null || l == null) {
+            return;
+        }
+        stopButton.setDisable(true);
+        Thread.ofVirtual().start(() -> l.stop(d.serial()));
     }
 
     public LogPanel log() {

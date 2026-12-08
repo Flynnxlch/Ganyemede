@@ -2,11 +2,12 @@ package com.flynnxchh.scrcpygui.ui;
 
 import com.flynnxchh.scrcpygui.adb.Device;
 import com.flynnxchh.scrcpygui.adb.DeviceState;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpySession;
 import java.util.ArrayList;
 import java.util.List;
 import javafx.scene.control.Label;
 
-/** The center card: details of the selected device. Phase 3 adds the session status. */
+/** The center card: details of the selected device and its scrcpy session status. */
 final class SessionPanelController {
 
     static final String XIAOMI_TIP = "Xiaomi / Redmi / POCO: also turn on \"USB debugging (Security settings)\" "
@@ -28,8 +29,11 @@ final class SessionPanelController {
         this.hint = hint;
     }
 
-    /** @param d the selected device, or null for none */
-    void show(Device d) {
+    /**
+     * @param d  the selected device, or null for none
+     * @param st its session status; shown unless the device itself is unusable and nothing is running
+     */
+    void show(Device d, ScrcpySession.Status st) {
         badge.getStyleClass().removeIf(c -> c.startsWith("badge-"));
         if (d == null) {
             title.setText("No device selected");
@@ -41,14 +45,21 @@ final class SessionPanelController {
             return;
         }
         title.setText(d.displayName());
-        badge.setText(d.state().label());
-        badge.getStyleClass().add(d.state().badgeClass());
+        boolean deviceUnusable = d.state() != DeviceState.DEVICE && !st.state().active();
+        badge.setText(deviceUnusable ? d.state().label() : st.state().label());
+        badge.getStyleClass().add(deviceUnusable ? d.state().badgeClass() : badgeClass(st.state()));
         model.setText(d.manufacturer().map(m -> m + " ").orElse("")
                 + d.model().map(m -> m.replace('_', ' ')).orElse("—"));
         serial.setText(d.serial() + (d.wifi() ? " (Wi-Fi)" : " (USB)"));
         android.setText(androidText(d));
 
         List<String> hints = new ArrayList<>();
+        if (st.state() == ScrcpySession.State.ERROR) {
+            st.exit().ifPresent(e -> hints.add(e.message()));
+            if (!st.tail().isEmpty()) {
+                hints.add("Last output: " + st.tail().get(st.tail().size() - 1));
+            }
+        }
         if (d.state() != DeviceState.DEVICE) {
             d.state().hint().ifPresent(hints::add);
         }
@@ -56,6 +67,15 @@ final class SessionPanelController {
             hints.add(XIAOMI_TIP);
         }
         setHint(hints);
+    }
+
+    static String badgeClass(ScrcpySession.State s) {
+        return switch (s) {
+            case RUNNING -> "badge-success";
+            case STARTING -> "badge-warning";
+            case ERROR -> "badge-danger";
+            case IDLE, STOPPED -> "badge-neutral";
+        };
     }
 
     private static String androidText(Device d) {
