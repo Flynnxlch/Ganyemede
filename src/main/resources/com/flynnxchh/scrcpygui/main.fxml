@@ -27,9 +27,9 @@
                 <graphic><FontIcon iconLiteral="mdmz-refresh"/></graphic>
                 <tooltip><Tooltip text="Refresh devices"/></tooltip>
             </Button>
-            <Button fx:id="wifiButton" disable="true" styleClass="button-icon, flat" accessibleText="Connect over Wi-Fi">
-                <graphic><FontIcon iconLiteral="mdmz-wifi"/></graphic>
-                <tooltip><Tooltip text="Connect over Wi-Fi"/></tooltip>
+            <Button fx:id="devicesButton" styleClass="button-icon, flat" accessibleText="Devices">
+                <graphic><FontIcon iconLiteral="mdmz-phone_android"/></graphic>
+                <tooltip><Tooltip text="Devices"/></tooltip>
             </Button>
             <Pane HBox.hgrow="ALWAYS"/>
             <Button fx:id="toolPathsButton" styleClass="button-icon, flat" accessibleText="Tool paths">
@@ -44,8 +44,16 @@
     </top>
 
     <left>
-        <VBox styleClass="side-panel, left-panel" spacing="12" prefWidth="260">
-            <Label text="Devices" styleClass="title-4"/>
+        <VBox fx:id="devicePane" visible="false" managed="false" styleClass="side-panel, left-panel" spacing="12"
+              prefWidth="230" minWidth="170">
+            <HBox alignment="CENTER_LEFT">
+                <Label text="Devices" styleClass="title-4"/>
+                <Pane HBox.hgrow="ALWAYS"/>
+                <Button fx:id="hideDevicesButton" styleClass="button-icon, flat" accessibleText="Hide device list">
+                    <graphic><FontIcon iconLiteral="mdal-chevron_left"/></graphic>
+                    <tooltip><Tooltip text="Hide device list"/></tooltip>
+                </Button>
+            </HBox>
             <ListView fx:id="deviceList" VBox.vgrow="ALWAYS">
                 <placeholder><Label text="No devices connected" styleClass="text-muted"/></placeholder>
             </ListView>
@@ -53,6 +61,7 @@
     </left>
 
     <center>
+        <ScrollPane fitToWidth="true" fitToHeight="true" styleClass="edge-to-edge">
         <VBox styleClass="panel" spacing="16">
             <Card>
                 <header>
@@ -102,11 +111,19 @@
             </VBox>
             <Label fx:id="toolStatus" text="Checking tools…" wrapText="true" styleClass="text-muted"/>
         </VBox>
+        </ScrollPane>
     </center>
 
     <right>
-        <ScrollPane fitToWidth="true" fitToHeight="true" prefWidth="300" styleClass="edge-to-edge">
-            <VBox styleClass="side-panel, right-panel" spacing="8">
+        <HBox>
+        <VBox styleClass="side-rail" alignment="TOP_CENTER">
+            <Button fx:id="settingsToggle" styleClass="button-icon, flat" accessibleText="Hide settings">
+                <graphic><FontIcon fx:id="settingsToggleIcon" iconLiteral="mdal-chevron_right"/></graphic>
+                <tooltip><Tooltip fx:id="settingsToggleTip" text="Hide settings"/></tooltip>
+            </Button>
+        </VBox>
+        <ScrollPane fx:id="settingsPane" fitToWidth="true" fitToHeight="true" prefWidth="260" styleClass="edge-to-edge">
+            <VBox styleClass="side-panel" spacing="8">
                 <Label text="Video" styleClass="section-title"/>
                 <Separator/>
                 <Label text="Audio" styleClass="section-title"/>
@@ -117,9 +134,11 @@
                 <Separator/>
             </VBox>
         </ScrollPane>
+        </HBox>
     </right>
 
     <bottom>
         <LogPanel fx:id="logPanel"/>
     </bottom>
+
 </BorderPane>

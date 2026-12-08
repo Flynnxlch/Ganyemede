@@ -14,7 +14,10 @@
     -fx-border-width: 0 1 0 0;
 }
 
-.right-panel {
+/* Narrow strip holding the settings hide/show button; it stays visible when the settings are hidden. */
+.side-rail {
+    -fx-padding: 8 4 8 4;
+    -fx-background-color: -color-bg-subtle;
     -fx-border-color: -color-border-default;
     -fx-border-width: 0 0 0 1;
 }
@@ -71,4 +74,78 @@
     -fx-font-family: "Consolas", monospace;
     -fx-background-color: -color-bg-subtle;
     -fx-text-fill: -color-fg-default;
+}
+
+/* Devices dropdown (DeviceMenu), styled like the macOS Wi-Fi menu: rounded sheet, soft shadow, pill rows. */
+.device-menu {
+    -fx-pref-width: 300;
+    -fx-padding: 6;
+    -fx-background-color: -color-bg-overlay;
+    -fx-background-radius: 12;
+    -fx-border-color: -color-border-muted;
+    -fx-border-radius: 12;
+    -fx-effect: dropshadow(gaussian, -color-shadow-default, 24, 0.2, 0, 8);
+}
+
+.device-menu-header {
+    -fx-padding: 6 10 6 10;
+}
+
+.device-menu-section {
+    -fx-text-fill: -color-fg-muted;
+    -fx-font-size: 0.85em;
+    -fx-font-weight: bold;
+    -fx-padding: 6 10 2 10;
+}
+
+.device-menu-empty {
+    -fx-padding: 6 10 6 10;
+}
+
+.device-menu-separator {
+    -fx-padding: 4 10 4 10;
+}
+
+.device-menu-item {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-radius: 6;
+    -fx-padding: 6 8 6 8;
+    -fx-text-fill: -color-fg-default;
+}
+
+.device-menu-item:hover,
+.device-menu-item:focused {
+    -fx-background-color: -color-bg-subtle;
+}
+
+.device-menu-icon {
+    -fx-min-width: 28;
+    -fx-min-height: 28;
+    -fx-max-width: 28;
+    -fx-max-height: 28;
+    -fx-background-color: -color-neutral-muted;
+    -fx-background-radius: 14;
+}
+
+.device-menu-icon .ikonli-font-icon {
+    -fx-icon-color: -color-fg-default;
+    -fx-icon-size: 16;
+}
+
+.device-menu-icon.active {
+    -fx-background-color: -color-accent-emphasis;
+}
+
+.device-menu-icon.active .ikonli-font-icon {
+    -fx-icon-color: -color-fg-emphasis;
+}
+
+.device-menu-check {
+    -fx-icon-color: -color-accent-fg;
+}
+
+.device-menu-item-icon {
+    -fx-min-width: 28;
+    -fx-alignment: center;
 }

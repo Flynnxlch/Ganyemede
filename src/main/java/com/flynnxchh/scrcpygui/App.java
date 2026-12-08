@@ -59,13 +59,16 @@ public class App extends Application {
             }
         });
 
-        // Fit small or high-DPI screens (e.g. 1080p at 150% is only 720 px tall), or the log panel ends up off-screen.
+        // Sized from the usable screen area (no taskbar), so small or high-DPI screens fit: max = that area,
+        // default = 70 % of it, min = 40 % of it. The center column scrolls when the window is very small.
         Rectangle2D screen = Screen.getPrimary().getVisualBounds();
-        Scene scene = new Scene(root, Math.min(1100, screen.getWidth() * 0.75), Math.min(700, screen.getHeight() * 0.8));
+        Scene scene = new Scene(root, screen.getWidth() * 0.7, screen.getHeight() * 0.7);
         scene.getStylesheets().add(App.class.getResource("styles.css").toExternalForm());
         stage.setTitle("scrcpy GUI");
-        stage.setMinWidth(860);
-        stage.setMinHeight(520);
+        stage.setMinWidth(screen.getWidth() * 0.4);
+        stage.setMinHeight(screen.getHeight() * 0.4);
+        stage.setMaxWidth(screen.getWidth());
+        stage.setMaxHeight(screen.getHeight());
         stage.setScene(scene);
         stage.setOnCloseRequest(e -> shutdown());
         Runtime.getRuntime().addShutdownHook(new Thread(this::shutdown));

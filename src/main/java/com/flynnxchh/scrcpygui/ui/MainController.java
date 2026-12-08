@@ -18,15 +18,21 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
+import javafx.scene.layout.VBox;
+import org.kordamp.ikonli.javafx.FontIcon;
 
 /** Wiring for main.fxml only; logic lives in services (CLAUDE.md §12). */
 public class MainController {
 
     @FXML private Button refreshButton;
-    @FXML private Button wifiButton;
+    @FXML private Button devicesButton;
+    @FXML private Button hideDevicesButton;
+    @FXML private VBox devicePane;
     @FXML private Button toolPathsButton;
     @FXML private Button themeButton;
     @FXML private ListView<Device> deviceList;
@@ -43,10 +49,16 @@ public class MainController {
     @FXML private TextField commandPreview;
     @FXML private Button copyCommandButton;
     @FXML private LogPanel logPanel;
+    @FXML private Button settingsToggle;
+    @FXML private FontIcon settingsToggleIcon;
+    @FXML private Tooltip settingsToggleTip;
+    @FXML private ScrollPane settingsPane;
 
     private DevicePanelController devicePanel;
     private SessionPanelController session;
     private ScrcpyLauncher launcher; // null while the tools aren't valid
+    private Runnable addDevice; // Wi-Fi dialog; null while the tools aren't valid
+    private final DeviceMenu deviceMenu = new DeviceMenu();
 
     /** Called by FXMLLoader once the @FXML fields are injected. */
     @FXML
@@ -63,6 +75,20 @@ public class MainController {
             Clipboard.getSystemClipboard().setContent(c);
             logPanel.ok("Command copied.");
         });
+        devicesButton.setOnAction(e -> deviceMenu.show(devicesButton, devicePanel.devices(),
+                devicePanel.selected().get(), s -> status(s).state(), devicePane.isVisible(),
+                new DeviceMenu.Actions(devicePanel::select, addDevice,
+                        () -> showDeviceList(!devicePane.isVisible()))));
+        hideDevicesButton.setOnAction(e -> showDeviceList(false));
+        settingsToggle.setOnAction(e -> {
+            boolean show = !settingsPane.isVisible();
+            settingsPane.setVisible(show);
+            settingsPane.setManaged(show); // unmanaged = takes no width, so the center gets the space
+            settingsToggleIcon.setIconLiteral(show ? "mdal-chevron_right" : "mdal-chevron_left");
+            String text = show ? "Hide settings" : "Show settings";
+            settingsToggleTip.setText(text);
+            settingsToggle.setAccessibleText(text);
+        });
         refreshSession();
     }
 
@@ -71,22 +97,21 @@ public class MainController {
         themeButton.setOnAction(e -> onToggleTheme.run());
     }
 
-    /** Enables Refresh and Wi-Fi once the tools are valid. Call on the FX thread. */
+    /** Enables Refresh and "Add device" once the tools are valid. Call on the FX thread. */
     public void attachAdb(AdbService adb, DeviceWatcher watcher, AppConfig config) {
         refreshButton.setOnAction(e -> {
             logPanel.info("Refreshing devices…");
             watcher.refreshNow();
         });
-        wifiButton.setOnAction(e -> new WifiDialog(adb, config, logPanel, watcher::refreshNow)
-                .show(wifiButton.getScene().getWindow(), devicePanel.devices()));
+        addDevice = () -> new WifiDialog(adb, config, logPanel, watcher::refreshNow)
+                .show(devicesButton.getScene().getWindow(), devicePanel.devices());
         refreshButton.setDisable(false);
-        wifiButton.setDisable(false);
     }
 
     /** Tools are not usable: disable adb and scrcpy actions and empty the list. Call on the FX thread. */
     public void detachAdb() {
         refreshButton.setDisable(true);
-        wifiButton.setDisable(true);
+        addDevice = null;
         launcher = null;
         devicePanel.setDevices(List.of());
         refreshSession();
@@ -108,6 +133,12 @@ public class MainController {
     public void onSessionStatus(String serial, ScrcpySession.Status st) {
         devicePanel.refreshCells();
         refreshSession();
+    }
+
+    /** The full device list on the left; hidden by default, the toolbar menu shows a compact view. */
+    private void showDeviceList(boolean show) {
+        devicePane.setVisible(show);
+        devicePane.setManaged(show);
     }
 
     private ScrcpySession.Status status(String serial) {

@@ -27,7 +27,13 @@ final class DevicePanelController {
         list.setCellFactory(v -> new DeviceCell(sessionState));
     }
 
-    /** Redraws the cells after a session state change. */
+    /** Selects {@code d} by serial (from the toolbar menu). */
+    void select(Device d) {
+        list.getItems().stream().filter(x -> x.serial().equals(d.serial())).findFirst()
+                .ifPresent(x -> list.getSelectionModel().select(x));
+    }
+
+        /** Redraws the cells after a session state change. */
     void refreshCells() {
         list.refresh();
     }
