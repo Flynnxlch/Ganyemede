@@ -25,10 +25,6 @@ public enum ScrcpyExitCode {
         return UNKNOWN;
     }
 
-    public int code() {
-        return code;
-    }
-
     /** What happened, for the user. */
     public String message() {
         return message;

@@ -73,9 +73,20 @@ public final class ScrcpySession {
         this.stopTimeout = stopTimeout;
     }
 
-    /** Starts scrcpy and returns at once; a failed start ends the session in ERROR instead of throwing. */
-    void launch(ProcessRunner runner, List<String> command, Path workingDir, Map<String, String> env) {
+    /** Shows the session as starting before the launch itself, e.g. while a restart stops the old one. */
+    void markStarting() {
         set(State.STARTING, Optional.empty());
+    }
+
+    /**
+     * Starts scrcpy and returns at once; call {@link #markStarting()} first. A failed start ends the session in
+     * ERROR instead of throwing.
+     */
+    void launch(ProcessRunner runner, List<String> command, Path workingDir, Map<String, String> env) {
+        if (stopRequested) { // stopped (e.g. app closing) before it even started
+            end(withTail(State.STOPPED, null));
+            return;
+        }
         log.info("[" + serial + "] Starting: " + ScrcpyCommandBuilder.preview(command));
         RunningProcess p;
         try {
@@ -89,6 +100,10 @@ public final class ScrcpySession {
             return;
         }
         process = p;
+        if (stopRequested) {
+            // stop() ran while runner.start() was busy and saw no process yet; kill it here so it can't be orphaned.
+            p.destroy();
+        }
         reader = Thread.ofVirtual().name("scrcpy-out-" + serial).start(() -> readOutput(p));
         Thread.ofVirtual().start(() -> {
             sleep(runningAfter);
@@ -171,17 +186,8 @@ public final class ScrcpySession {
         }
     }
 
-    public String serial() {
-        return serial;
-    }
-
     public Status status() {
         return status;
-    }
-
-    /** Completes with the final status (STOPPED or ERROR). */
-    CompletableFuture<Status> ended() {
-        return ended;
     }
 
     private Status withTail(State state, ScrcpyExitCode exit) {

@@ -10,6 +10,9 @@ import com.flynnxchh.scrcpygui.scrcpy.ScrcpySession.State;
 import com.flynnxchh.scrcpygui.util.FakeProcess;
 import com.flynnxchh.scrcpygui.util.FakeProcessRunner;
 import com.flynnxchh.scrcpygui.util.LogSink;
+import com.flynnxchh.scrcpygui.util.ProcessResult;
+import com.flynnxchh.scrcpygui.util.ProcessRunner;
+import com.flynnxchh.scrcpygui.util.RunningProcess;
 import com.flynnxchh.scrcpygui.util.ToolPaths;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -17,6 +20,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 
@@ -193,18 +197,61 @@ class ScrcpyLauncherTest {
     }
 
     @Test
-    void startWhileRunning_restarts() throws Exception {
+    void startWhileRunning_restarts_andNeverLooksStoppedMeanwhile() throws Exception {
         FakeProcess first = new FakeProcess("");
         FakeProcess second = new FakeProcess("");
         fake.nextStart(first).nextStart(second);
-        launcher.start(A, ScrcpyOptions.defaults());
-        await("SERIAL_A", State.RUNNING);
+        List<State> seenByUi = new CopyOnWriteArrayList<>(); // what the UI reads on each event (drives Start)
+        ScrcpyLauncher l = new ScrcpyLauncher(fake, new ToolPaths.Resolved(DIR, List.of()), DIR.resolve("adb.exe"),
+                log, Runnable::run, (s, st) -> seenByUi.add(this.restartLauncher.get().status(s).state()),
+                Duration.ZERO, Duration.ofMillis(100));
+        restartLauncher.set(l);
+        l.start(A, ScrcpyOptions.defaults());
+        while (l.status("SERIAL_A").state() != State.RUNNING) {
+            Thread.sleep(5);
+        }
+        seenByUi.clear();
 
-        launcher.start(A, ScrcpyOptions.defaults());
+        l.start(A, ScrcpyOptions.defaults());
 
         assertTrue(first.destroyCalled);
         assertEquals(2, fake.started.size());
-        await("SERIAL_A", State.RUNNING);
+        assertFalse(seenByUi.contains(State.STOPPED), seenByUi::toString); // old session's STOPPED is hidden
+        l.stopAll();
+    }
+
+    private final AtomicReference<ScrcpyLauncher> restartLauncher = new AtomicReference<>();
+
+    @Test
+    void stopWhileRunnerIsStarting_killsTheProcess() {
+        FakeProcess p = new FakeProcess("");
+        AtomicReference<ScrcpyLauncher> self = new AtomicReference<>();
+        ProcessRunner slowStart = new ProcessRunner() {
+            public ProcessResult run(List<String> c, Path d, Map<String, String> e, Duration t) {
+                throw new UnsupportedOperationException();
+            }
+
+            public RunningProcess start(List<String> c, Path d, Map<String, String> e) {
+                self.get().stop("SERIAL_A"); // Stop clicked while scrcpy.exe is still being created
+                return p;
+            }
+        };
+        ScrcpyLauncher l = new ScrcpyLauncher(slowStart, new ToolPaths.Resolved(DIR, List.of()),
+                DIR.resolve("adb.exe"), log, Runnable::run, (s, st) -> { }, Duration.ZERO, Duration.ofMillis(100));
+        self.set(l);
+
+        l.start(A, ScrcpyOptions.defaults());
+
+        assertTrue(p.destroyCalled);
+        assertEquals(State.STOPPED, l.status("SERIAL_A").state());
+    }
+
+    @Test
+    void afterStopAll_startDoesNothing() {
+        launcher.stopAll();
+        launcher.start(A, ScrcpyOptions.defaults());
+        assertTrue(fake.started.isEmpty());
+        assertEquals(State.IDLE, launcher.status("SERIAL_A").state());
     }
 
     @Test

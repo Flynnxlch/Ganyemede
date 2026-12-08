@@ -31,6 +31,7 @@ public final class ScrcpyLauncher {
     private final Duration runningAfter;
     private final Duration stopTimeout;
     private final Map<String, ScrcpySession> sessions = new ConcurrentHashMap<>();
+    private volatile boolean closed; // set by stopAll(): no new launches after the app starts closing
 
     /**
      * @param adb        the bundled adb; passed as the absolute {@code ADB} env var so PATH never matters (§3)
@@ -74,14 +75,19 @@ public final class ScrcpyLauncher {
      * May block up to the stop timeout: never call on the FX thread.
      */
     public synchronized void start(Device device, ScrcpyOptions options) {
+        if (closed) {
+            return;
+        }
         String serial = device.serial();
         ScrcpySession old = sessions.get(serial);
+        ScrcpySession s = new ScrcpySession(serial, log,
+                st -> uiExecutor.execute(() -> listener.accept(serial, st)), runningAfter, stopTimeout);
+        // The new session is shown as starting before the old one stops, so Start stays disabled during a restart.
+        s.markStarting();
+        sessions.put(serial, s);
         if (old != null && old.status().state().active()) {
             old.stop();
         }
-        ScrcpySession s = new ScrcpySession(serial, log,
-                st -> uiExecutor.execute(() -> listener.accept(serial, st)), runningAfter, stopTimeout);
-        sessions.put(serial, s);
         s.launch(runner, command(device, options), tools.scrcpyDir(), env);
     }
 
@@ -102,8 +108,12 @@ public final class ScrcpyLauncher {
         return status(serial).state().active();
     }
 
-    /** Stops every running scrcpy at once and waits for them. Leaves the adb server alone (§8). */
+    /**
+     * Stops every running scrcpy at once and waits for them; afterwards {@link #start} does nothing.
+     * Leaves the adb server alone (§8).
+     */
     public void stopAll() {
+        closed = true;
         List<Thread> stoppers = sessions.values().stream()
                 .filter(s -> s.status().state().active())
                 .map(s -> Thread.ofVirtual().start(s::stop))
