@@ -4,9 +4,15 @@ import atlantafx.base.theme.Styles;
 import com.flynnxchh.scrcpygui.util.LogSink;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayDeque;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.stream.Collectors;
 import javafx.application.Platform;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
 import javafx.scene.control.TitledPane;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
@@ -16,13 +22,28 @@ import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.material2.Material2AL;
 
-/** Collapsible, read-only log at the bottom of the window. {@link #append} is safe from any thread. */
+/**
+ * Collapsible, read-only log at the bottom of the window, with a level and text filter.
+ * The logging methods are safe from any thread.
+ */
 public class LogPanel extends TitledPane implements LogSink {
 
     static final int MAX_LINES = 500;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
+    private static final Map<String, String> LEVELS = new LinkedHashMap<>(); // dropdown label → tag
+    static {
+        LEVELS.put("All levels", "");
+        LEVELS.put("Info", "[INFO]");
+        LEVELS.put("OK", "[OK]");
+        LEVELS.put("Warnings", "[WARN]");
+        LEVELS.put("Errors", "[ERROR]");
+    }
 
     private final TextArea area = new TextArea();
+    private final ArrayDeque<String> lines = new ArrayDeque<>(); // every line, filtered or not; FX thread only
+    private final ComboBox<String> level = new ComboBox<>();
+    private final TextField search = new TextField();
+    private LogFilter filter = LogFilter.ALL;
 
     public LogPanel() {
         setText("Log");
@@ -32,18 +53,32 @@ public class LogPanel extends TitledPane implements LogSink {
         area.getStyleClass().add("log-area");
 
         Button clear = new Button("Clear", new FontIcon(Material2AL.CLEAR_ALL));
-        clear.setOnAction(e -> area.clear());
+        clear.setOnAction(e -> {
+            lines.clear();
+            area.clear();
+        });
         Button copy = new Button("Copy", new FontIcon(Material2AL.CONTENT_COPY));
         copy.setOnAction(e -> {
             ClipboardContent c = new ClipboardContent();
-            c.putString(area.getText());
+            c.putString(area.getText()); // only what the filter shows
             Clipboard.getSystemClipboard().setContent(c);
         });
         for (Button b : new Button[] {clear, copy}) {
             b.getStyleClass().addAll(Styles.FLAT, Styles.SMALL);
         }
 
-        VBox box = new VBox(8, new HBox(8, clear, copy), area);
+        level.getItems().setAll(LEVELS.keySet());
+        level.getSelectionModel().selectFirst();
+        level.setAccessibleText("Log level filter");
+        level.getStyleClass().add(Styles.SMALL);
+        level.valueProperty().addListener((o, a, b) -> applyFilter());
+        search.setPromptText("Filter…");
+        search.setAccessibleText("Filter log text");
+        search.getStyleClass().add(Styles.SMALL);
+        search.textProperty().addListener((o, a, b) -> applyFilter());
+        HBox.setHgrow(search, Priority.ALWAYS);
+
+        VBox box = new VBox(8, new HBox(8, clear, copy, level, search), area);
         VBox.setVgrow(area, Priority.ALWAYS);
         setContent(box);
         setExpanded(false); // start collapsed; the status line already shows the self-check result
@@ -73,7 +108,7 @@ public class LogPanel extends TitledPane implements LogSink {
         write("[ERROR]", line, true);
     }
 
-    /** Appends one timestamped line and scrolls to it. Safe from any thread: hops to the FX thread itself. */
+    /** Stores one timestamped line and shows it if it passes the filter. Hops to the FX thread itself. */
     private void write(String tag, String line, boolean reveal) {
         if (!Platform.isFxApplicationThread()) {
             Platform.runLater(() -> write(tag, line, reveal));
@@ -82,22 +117,25 @@ public class LogPanel extends TitledPane implements LogSink {
         if (reveal) {
             setExpanded(true);
         }
-        area.appendText(LocalTime.now().format(TIME) + "  " + tag + " " + line + "\n");
-        trimOldest();
-        area.setScrollTop(Double.MAX_VALUE);
+        // TextArea drops '\r', so remove it here too or the trim below cuts the wrong number of characters.
+        String text = LocalTime.now().format(TIME) + "  " + tag + " " + line.replace("\r", "");
+        lines.addLast(text);
+        if (lines.size() > MAX_LINES) {
+            String dropped = lines.removeFirst();
+            if (filter.matches(dropped)) {
+                // The area holds exactly the matching lines in order, so the dropped one is at its start.
+                area.deleteText(0, dropped.length() + 1);
+            }
+        }
+        if (filter.matches(text)) {
+            area.appendText(text + "\n");
+            area.setScrollTop(Double.MAX_VALUE);
+        }
     }
 
-    /** Keeps the last {@link #MAX_LINES} lines so a long session doesn't grow the TextArea without limit. */
-    private void trimOldest() {
-        String text = area.getText();
-        int excess = (int) text.chars().filter(c -> c == '\n').count() - MAX_LINES;
-        if (excess <= 0) {
-            return;
-        }
-        int cut = -1;
-        for (int i = 0; i < excess; i++) {
-            cut = text.indexOf('\n', cut + 1);
-        }
-        area.deleteText(0, cut + 1);
+    private void applyFilter() {
+        filter = new LogFilter(LEVELS.getOrDefault(level.getValue(), ""), search.getText());
+        area.setText(lines.stream().filter(filter::matches).map(l -> l + "\n").collect(Collectors.joining()));
+        area.setScrollTop(Double.MAX_VALUE);
     }
 }

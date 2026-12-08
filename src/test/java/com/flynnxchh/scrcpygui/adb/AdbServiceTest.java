@@ -100,6 +100,23 @@ class AdbServiceTest {
     }
 
     @Test
+    void pair_exactArgumentsAndSuccess() {
+        fake.whenArgs(List.of("pair", "192.168.1.25:37099", "123456"),
+                ok("Successfully paired to 192.168.1.25:37099 [guid=adb-R58N12ABCDE-AbCdEf]\n"));
+
+        assertTrue(adb.pair("192.168.1.25:37099", "123456").startsWith("Successfully paired"));
+    }
+
+    @Test
+    void pair_failureWithExitCodeZero_doesNotEchoCode() {
+        fake.whenArgs(List.of("pair", "192.168.1.25:37099", "000000"), ok("Failed: Wrong password or connection was dropped.\n"));
+
+        String msg = assertThrows(AdbException.class, () -> adb.pair("192.168.1.25:37099", "000000")).getMessage();
+        assertTrue(msg.startsWith("Could not pair with 192.168.1.25:37099: Failed: Wrong password"), msg);
+        assertTrue(!msg.contains("000000"), msg);
+    }
+
+    @Test
     void timeoutAndNonZeroExit() {
         fake.whenArgs(List.of("devices", "-l"), new ProcessResult(-1, "", "", true));
         assertTrue(assertThrows(AdbException.class, adb::listDevices).getMessage().contains("timed out after 6 s"));

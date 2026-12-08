@@ -4,6 +4,7 @@ import atlantafx.base.theme.Styles;
 import com.flynnxchh.scrcpygui.adb.AdbService;
 import com.flynnxchh.scrcpygui.adb.Device;
 import com.flynnxchh.scrcpygui.adb.DeviceWatcher;
+import com.flynnxchh.scrcpygui.settings.AppConfig;
 import com.flynnxchh.scrcpygui.util.ToolValidator;
 import java.util.List;
 import javafx.fxml.FXML;
@@ -45,12 +46,12 @@ public class MainController {
     }
 
     /** Enables Refresh and Wi-Fi once the tools are valid. Call on the FX thread. */
-    public void attachAdb(AdbService adb, DeviceWatcher watcher) {
+    public void attachAdb(AdbService adb, DeviceWatcher watcher, AppConfig config) {
         refreshButton.setOnAction(e -> {
             logPanel.info("Refreshing devices…");
             watcher.refreshNow();
         });
-        wifiButton.setOnAction(e -> new WifiDialog(adb, logPanel, watcher::refreshNow)
+        wifiButton.setOnAction(e -> new WifiDialog(adb, config, logPanel, watcher::refreshNow)
                 .show(wifiButton.getScene().getWindow(), devicePanel.devices()));
         refreshButton.setDisable(false);
         wifiButton.setDisable(false);

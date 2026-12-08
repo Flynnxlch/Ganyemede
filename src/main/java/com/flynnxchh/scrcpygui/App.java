@@ -1,5 +1,6 @@
 package com.flynnxchh.scrcpygui;
 
+import com.flynnxchh.scrcpygui.adb.AdbException;
 import com.flynnxchh.scrcpygui.adb.AdbService;
 import com.flynnxchh.scrcpygui.adb.DeviceWatcher;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyVersion;
@@ -13,6 +14,7 @@ import com.flynnxchh.scrcpygui.util.ToolPaths;
 import com.flynnxchh.scrcpygui.util.ToolValidator;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javafx.application.Application;
@@ -108,9 +110,28 @@ public class App extends Application {
         stopWatcher();
         AdbService adb = new AdbService(runner, config.effectiveAdb(resolved), resolved.scrcpyDir());
         watcher = new DeviceWatcher(adb, controller.log(), Platform::runLater, controller::showDevices);
-        controller.attachAdb(adb, watcher);
+        controller.attachAdb(adb, watcher, config);
         watcher.start();
         controller.log().info("Watching for devices with " + config.effectiveAdb(resolved));
+        if (config.wifiAutoReconnect() && !config.wifiAddresses().isEmpty()) {
+            reconnectWifi(adb, watcher, config.wifiAddresses());
+        }
+    }
+
+    /** Opt-in (Wi-Fi dialog): adb forgets {@code adb connect} targets when its server restarts, e.g. after a reboot. */
+    private void reconnectWifi(AdbService adb, DeviceWatcher w, List<String> addresses) {
+        LogPanel log = controller.log();
+        Thread.ofVirtual().start(() -> {
+            for (String hp : addresses) {
+                try {
+                    log.ok("Reconnected: " + adb.connectWifi(hp));
+                } catch (AdbException e) {
+                    // info, not warn: a phone that's off or away is normal and shouldn't pop the log open.
+                    log.info("Could not reconnect " + hp + " (phone off, asleep, rebooted or on another network).");
+                }
+            }
+            w.refreshNow();
+        });
     }
 
     private void stopWatcher() {

@@ -8,6 +8,9 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
 
@@ -23,6 +26,9 @@ public final class AppConfig {
     private Optional<Path> recordDir = Optional.empty();
     private Optional<Path> screenshotDir = Optional.empty();
     private Theme theme = Theme.LIGHT;
+    private boolean wifiAutoReconnect;
+    private boolean wirelessPairing;
+    private final LinkedHashSet<String> wifiAddresses = new LinkedHashSet<>(); // host:port, oldest first
 
     public AppConfig(Path baseDir) {
         this.file = baseDir.resolve("config.properties");
@@ -48,11 +54,18 @@ public final class AppConfig {
             recordDir = path(p, "recordDir");
             screenshotDir = path(p, "screenshotDir");
             theme = Theme.valueOf(p.getProperty("theme", Theme.LIGHT.name()));
+            wifiAutoReconnect = Boolean.parseBoolean(p.getProperty("wifi.autoReconnect"));
+            wirelessPairing = Boolean.parseBoolean(p.getProperty("wifi.pairing"));
+            wifiAddresses.clear();
+            Arrays.stream(p.getProperty("wifi.addresses", "").split(","))
+                    .map(String::strip).filter(a -> !a.isEmpty()).forEach(wifiAddresses::add);
         } catch (IOException | RuntimeException e) {
             // Malformed unicode escape, invalid path, unknown theme, unreadable file: start clean rather than crash.
             LOG.log(System.Logger.Level.WARNING, "Ignoring unreadable config " + file + ": " + e);
             scrcpyDir = adbOverride = recordDir = screenshotDir = Optional.empty();
             theme = Theme.LIGHT;
+            wifiAutoReconnect = wirelessPairing = false;
+            wifiAddresses.clear();
         }
         return this;
     }
@@ -65,6 +78,11 @@ public final class AppConfig {
         recordDir.ifPresent(v -> p.setProperty("recordDir", v.toString()));
         screenshotDir.ifPresent(v -> p.setProperty("screenshotDir", v.toString()));
         p.setProperty("theme", theme.name());
+        p.setProperty("wifi.autoReconnect", Boolean.toString(wifiAutoReconnect));
+        p.setProperty("wifi.pairing", Boolean.toString(wirelessPairing));
+        if (!wifiAddresses.isEmpty()) {
+            p.setProperty("wifi.addresses", String.join(",", wifiAddresses));
+        }
         try {
             Files.createDirectories(file.getParent());
             try (Writer w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
@@ -96,4 +114,14 @@ public final class AppConfig {
     public void screenshotDir(Path v) { screenshotDir = Optional.ofNullable(v); }
     public Theme theme() { return theme; }
     public void theme(Theme v) { theme = v; }
+    /** Reconnect the saved Wi-Fi addresses at startup (opt-in). */
+    public boolean wifiAutoReconnect() { return wifiAutoReconnect; }
+    public void wifiAutoReconnect(boolean v) { wifiAutoReconnect = v; }
+    /** Show the Wireless debugging pairing section (opt-in). */
+    public boolean wirelessPairing() { return wirelessPairing; }
+    public void wirelessPairing(boolean v) { wirelessPairing = v; }
+    /** Wi-Fi addresses that connected successfully and weren't disconnected by the user. */
+    public List<String> wifiAddresses() { return List.copyOf(wifiAddresses); }
+    public void rememberWifiAddress(String hostPort) { wifiAddresses.add(hostPort); }
+    public void forgetWifiAddress(String hostPort) { wifiAddresses.remove(hostPort); }
 }

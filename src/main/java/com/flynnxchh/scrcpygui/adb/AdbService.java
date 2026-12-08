@@ -22,6 +22,8 @@ public final class AdbService {
 
     public static final int DEFAULT_PORT = 5555;
     static final Duration TIMEOUT = Duration.ofSeconds(6);
+    // getprop runs inside each watcher poll, so a hung phone shell must not stall the list for long.
+    static final Duration DETAILS_TIMEOUT = Duration.ofSeconds(2);
     // adb connect to an unreachable IP waits for the TCP timeout, which is longer than a normal call.
     static final Duration NETWORK_TIMEOUT = Duration.ofSeconds(20);
 
@@ -60,7 +62,7 @@ public final class AdbService {
             return base;
         }
         // One argument for the phone's shell (not a PC shell): four props, one per line, in this order.
-        String out = run("Read device info", TIMEOUT, "-s", base.serial(), "shell",
+        String out = run("Read device info", DETAILS_TIMEOUT, "-s", base.serial(), "shell",
                 "getprop ro.product.manufacturer; getprop ro.product.model; "
                         + "getprop ro.build.version.release; getprop ro.build.version.sdk");
         List<Optional<String>> v = parseGetprop(out, 4);
@@ -90,6 +92,20 @@ public final class AdbService {
         if (!out.toLowerCase(Locale.ROOT).contains("connected to")) {
             throw new AdbException("Could not connect to " + hostPort + ": " + firstLine(out)
                     + ". Check the phone is on the same Wi-Fi and TCP/IP is enabled.");
+        }
+        return out;
+    }
+
+    /**
+     * {@code adb pair <host:port> <code>} for Android 11+ Wireless debugging. Once paired, adb reconnects to the
+     * phone by itself (mDNS) whenever Wireless debugging is on. Success is read from the message, like connect.
+     */
+    public String pair(String hostPort, String code) {
+        String out = run("Pair with " + hostPort, NETWORK_TIMEOUT, "pair", hostPort, code).strip();
+        if (!out.toLowerCase(Locale.ROOT).contains("successfully paired")) {
+            throw new AdbException("Could not pair with " + hostPort + ": " + firstLine(out)
+                    + ". Check the code and the pairing address on the phone's \"Pair device with pairing code\" "
+                    + "screen; they change each time it opens.");
         }
         return out;
     }

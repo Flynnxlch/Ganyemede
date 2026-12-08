@@ -1,6 +1,8 @@
 package com.flynnxchh.scrcpygui.settings;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.flynnxchh.scrcpygui.util.ToolPaths;
 import java.io.IOException;
@@ -43,6 +45,28 @@ class AppConfigTest {
         assertEquals(c.recordDir(), loaded.recordDir());
         assertEquals(c.screenshotDir(), loaded.screenshotDir());
         assertEquals(Theme.DARK, loaded.theme());
+    }
+
+    @Test
+    void wifiOptions_offByDefault_andRoundTrip() {
+        AppConfig c = new AppConfig(tmp).load();
+        assertFalse(c.wifiAutoReconnect());
+        assertFalse(c.wirelessPairing());
+        assertEquals(List.of(), c.wifiAddresses());
+
+        c.wifiAutoReconnect(true);
+        c.wirelessPairing(true);
+        c.rememberWifiAddress("192.168.1.25:5555");
+        c.rememberWifiAddress("192.168.1.30:5555");
+        c.rememberWifiAddress("192.168.1.25:5555"); // no duplicate
+        c.forgetWifiAddress("192.168.1.30:5555");
+        c.rememberWifiAddress("[fe80::1]:5555");
+        c.save();
+
+        AppConfig loaded = new AppConfig(tmp).load();
+        assertTrue(loaded.wifiAutoReconnect());
+        assertTrue(loaded.wirelessPairing());
+        assertEquals(List.of("192.168.1.25:5555", "[fe80::1]:5555"), loaded.wifiAddresses());
     }
 
     @Test
