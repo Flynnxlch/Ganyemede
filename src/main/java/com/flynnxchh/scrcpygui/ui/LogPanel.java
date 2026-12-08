@@ -9,11 +9,13 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 import javafx.application.Platform;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
-import javafx.scene.control.TitledPane;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
 import javafx.scene.layout.HBox;
@@ -23,10 +25,10 @@ import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.material2.Material2AL;
 
 /**
- * Collapsible, read-only log at the bottom of the window, with a level and text filter.
+ * The Logs page: a read-only log with a level and text filter, shown instead of the main page.
  * The logging methods are safe from any thread.
  */
-public class LogPanel extends TitledPane implements LogSink {
+public class LogPanel extends VBox implements LogSink {
 
     static final int MAX_LINES = 500;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
@@ -44,12 +46,12 @@ public class LogPanel extends TitledPane implements LogSink {
     private final ComboBox<String> level = new ComboBox<>();
     private final TextField search = new TextField();
     private LogFilter filter = LogFilter.ALL;
+    /** A warning or error arrived while this page was hidden; the toolbar marks the Logs button. */
+    private final BooleanProperty unseenProblems = new SimpleBooleanProperty();
 
     public LogPanel() {
-        setText("Log");
         area.setEditable(false);
         area.setWrapText(true);
-        area.setPrefRowCount(7);
         area.getStyleClass().add("log-area");
 
         Button clear = new Button("Clear", new FontIcon(Material2AL.CLEAR_ALL));
@@ -78,10 +80,22 @@ public class LogPanel extends TitledPane implements LogSink {
         search.textProperty().addListener((o, a, b) -> applyFilter());
         HBox.setHgrow(search, Priority.ALWAYS);
 
-        VBox box = new VBox(8, new HBox(8, clear, copy, level, search), area);
+        Label title = new Label("Logs");
+        title.getStyleClass().add(Styles.TITLE_3);
+        setSpacing(12);
+        getStyleClass().add("panel");
+        getChildren().setAll(title, new HBox(8, clear, copy, level, search), area);
         VBox.setVgrow(area, Priority.ALWAYS);
-        setContent(box);
-        setExpanded(false); // start collapsed; the status line already shows the self-check result
+        // Opening the page counts as seeing what's in it.
+        visibleProperty().addListener((o, was, now) -> {
+            if (now) {
+                unseenProblems.set(false);
+            }
+        });
+    }
+
+    public BooleanProperty unseenProblemsProperty() {
+        return unseenProblems;
     }
 
     /** Something happening or a status detail. */
@@ -96,13 +110,13 @@ public class LogPanel extends TitledPane implements LogSink {
         write("[OK]   ", line, false);
     }
 
-    /** Something went partly wrong but the app carries on. Opens the panel so it's seen. */
+    /** Something went partly wrong but the app carries on. Marks the Logs button while the page is hidden. */
     @Override
     public void warn(String line) {
         write("[WARN] ", line, true);
     }
 
-    /** An action failed. Opens the panel so it's seen. */
+    /** An action failed. Marks the Logs button while the page is hidden. */
     @Override
     public void error(String line) {
         write("[ERROR]", line, true);
@@ -114,8 +128,8 @@ public class LogPanel extends TitledPane implements LogSink {
             Platform.runLater(() -> write(tag, line, reveal));
             return;
         }
-        if (reveal) {
-            setExpanded(true);
+        if (reveal && !isVisible()) {
+            unseenProblems.set(true);
         }
         // TextArea drops '\r', so remove it here too or the trim below cuts the wrong number of characters.
         String text = LocalTime.now().format(TIME) + "  " + tag + " " + line.replace("\r", "");

@@ -15,7 +15,9 @@ import com.flynnxchh.scrcpygui.settings.AppConfig;
 import com.flynnxchh.scrcpygui.settings.SettingsStore;
 import com.flynnxchh.scrcpygui.util.ToolValidator;
 import java.io.UncheckedIOException;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -27,11 +29,14 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.TextField;
+import javafx.scene.control.TextArea;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
+import javafx.geometry.Bounds;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import javafx.stage.Popup;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 /** Wiring for main.fxml only; logic lives in services (CLAUDE.md §12). */
@@ -53,8 +58,7 @@ public class MainController {
     @FXML private Label toolStatus;
     @FXML private Button startButton;
     @FXML private Button stopButton;
-    @FXML private Button applyButton;
-    @FXML private TextField commandPreview;
+    @FXML private TextArea commandPreview;
     @FXML private Button copyCommandButton;
     @FXML private LogPanel logPanel;
     @FXML private Button settingsToggle;
@@ -62,6 +66,14 @@ public class MainController {
     @FXML private Tooltip settingsToggleTip;
     @FXML private ScrollPane settingsPane;
     @FXML private SettingsPanelController settingsController; // from <fx:include fx:id="settings">
+    @FXML private Button infoButton;
+    @FXML private VBox infoBox;
+    @FXML private Button logsButton;
+    @FXML private FontIcon logsIcon;
+    @FXML private Tooltip logsTip;
+    @FXML private ScrollPane mainPage;
+    @FXML private VBox mainContent;
+    @FXML private HBox rightPane;
 
     private DevicePanelController devicePanel;
     private SessionPanelController session;
@@ -70,7 +82,13 @@ public class MainController {
     private final DeviceMenu deviceMenu = new DeviceMenu();
     private SettingsStore store; // set by init()
     private CapabilitiesService capabilities; // null while the tools aren't valid
-    private String loadedSerial; // whose settings the panel shows; edits are saved to this serial only
+    private String loadedSerial; // whose settings the panel shows; Apply saves to this serial only
+    private SettingsStore.Saved applied = SettingsStore.Saved.DEFAULTS; // what's saved for loadedSerial
+    /** Edits not applied yet, per serial, so switching to another phone and back doesn't lose them. */
+    private final Map<String, SettingsStore.Saved> unapplied = new HashMap<>();
+    private final Popup infoMenu = new Popup();
+    private boolean devicePaneWasShown; // restored when leaving the Logs page
+    private boolean syncing; // re-entrancy guard for syncSettings()
     private final Set<String> fetching = ConcurrentHashMap.newKeySet(); // capability queries in flight
 
     /** Called by FXMLLoader once the @FXML fields are injected. */
@@ -82,8 +100,10 @@ public class MainController {
         devicePanel.selected().addListener((obs, old, now) -> refreshSession());
         startButton.setOnAction(e -> start());
         stopButton.setOnAction(e -> stop());
-        applyButton.setOnAction(e -> apply());
-        settingsController.setOnEdited(this::saveSettings);
+        mainContent.getChildren().add(settingsController.streamPane());
+        settingsPane.setContent(settingsController.windowPane());
+        settingsController.setOnApply(this::apply);
+        settingsController.setOnEdited(this::refreshSession); // a preset-only change must update Apply too
         settingsController.optionsProperty().addListener((o, a, b) -> refreshSession());
         settingsController.setOnRefreshCapabilities(() -> {
             Device d = devicePanel.selected().get();
@@ -102,12 +122,24 @@ public class MainController {
                 new DeviceMenu.Actions(devicePanel::select, addDevice,
                         () -> showDeviceList(!devicePane.isVisible()))));
         hideDevicesButton.setOnAction(e -> showDeviceList(false));
+        infoMenu.setAutoHide(true);
+        infoMenu.setHideOnEscape(true);
+        // A popup has its own scene, so it doesn't inherit the main window's stylesheet.
+        infoBox.getStylesheets().add(MainController.class.getResource("/com/flynnxchh/scrcpygui/styles.css")
+                .toExternalForm());
+        infoMenu.getContent().add(infoBox);
+        infoButton.setOnAction(e -> {
+            Bounds b = infoButton.localToScreen(infoButton.getBoundsInLocal());
+            infoMenu.show(infoButton, b.getMinX(), b.getMaxY() + 4);
+        });
+        logsButton.setOnAction(e -> showLogs(!logPanel.isVisible()));
+        logPanel.unseenProblemsProperty().addListener((o, a, unseen) -> alert(logsButton, unseen));
         settingsToggle.setOnAction(e -> {
             boolean show = !settingsPane.isVisible();
             settingsPane.setVisible(show);
             settingsPane.setManaged(show); // unmanaged = takes no width, so the center gets the space
             settingsToggleIcon.setIconLiteral(show ? "mdal-chevron_right" : "mdal-chevron_left");
-            String text = show ? "Hide settings" : "Show settings";
+            String text = show ? "Hide window settings" : "Show window settings";
             settingsToggleTip.setText(text);
             settingsToggle.setAccessibleText(text);
         });
@@ -163,6 +195,32 @@ public class MainController {
         refreshSession();
     }
 
+    /** Logs replace the whole page (main page, side panels); the Logs button becomes "Back". */
+    private void showLogs(boolean show) {
+        if (show) {
+            devicePaneWasShown = devicePane.isVisible();
+            showDeviceList(false);
+        } else {
+            showDeviceList(devicePaneWasShown);
+        }
+        logPanel.setVisible(show);
+        mainPage.setVisible(!show);
+        rightPane.setVisible(!show);
+        rightPane.setManaged(!show);
+        logsIcon.setIconLiteral(show ? "mdal-arrow_back" : "mdal-article");
+        String text = show ? "Back to main page" : "Logs";
+        logsTip.setText(text);
+        logsButton.setAccessibleText(text);
+    }
+
+    /** Colors a toolbar icon to say "look here" (new warnings, tools not ready). */
+    private static void alert(Button b, boolean on) {
+        b.getStyleClass().remove("has-alert");
+        if (on) {
+            b.getStyleClass().add("has-alert");
+        }
+    }
+
     /** The full device list on the left; hidden by default, the toolbar menu shows a compact view. */
     private void showDeviceList(boolean show) {
         devicePane.setVisible(show);
@@ -182,7 +240,7 @@ public class MainController {
         boolean ready = launcher != null && d != null && d.state() == DeviceState.DEVICE;
         startButton.setDisable(!ready || st.state() == ScrcpySession.State.STARTING);
         stopButton.setDisable(launcher == null || d == null || !st.state().active());
-        applyButton.setDisable(!ready || st.state() != ScrcpySession.State.RUNNING);
+        settingsController.setApplyState(hasUnappliedChanges(), loadedSerial != null);
         settingsController.setRefreshCapabilitiesEnabled(ready && capabilities != null);
         boolean preview = launcher != null && d != null;
         commandPreview.setText(preview ? ScrcpyCommandBuilder.preview(launcher.command(d, options(d))) : "");
@@ -199,20 +257,35 @@ public class MainController {
      * Android version in the panel. No device: the panel keeps working in memory, nothing is saved.
      */
     private void syncSettings(Device d) {
-        String serial = d == null ? null : d.serial();
-        CapabilitiesService caps = capabilities;
-        if (d != null) {
-            // Before load(): the encoder/display lists must already belong to this device.
-            settingsController.setCapabilities(caps == null ? DeviceCapabilities.EMPTY
-                    : caps.cached(serial).orElse(DeviceCapabilities.EMPTY), d.sdkInt());
+        if (syncing) {
+            return; // load()/setCapabilities() below fire refreshSession(), which would come back here
         }
-        if (!Objects.equals(serial, loadedSerial)) {
-            loadedSerial = serial;
-            SettingsStore.Saved saved = serial == null ? SettingsStore.Saved.DEFAULTS : store.load(serial);
-            settingsController.load(saved.options(), saved.preset()); // fires refreshSession via the listener
-        }
-        if (d != null && caps != null && d.state() == DeviceState.DEVICE && caps.cached(serial).isEmpty()) {
-            fetchCapabilities(d, false);
+        syncing = true;
+        try {
+            String serial = d == null ? null : d.serial();
+            boolean switching = !Objects.equals(serial, loadedSerial);
+            // Keep the old device's edits before anything below changes the panel.
+            if (switching && loadedSerial != null && hasUnappliedChanges()) {
+                unapplied.put(loadedSerial, shown());
+            }
+            CapabilitiesService caps = capabilities;
+            if (d != null) {
+                // Before load(): the encoder/display lists must already belong to this device.
+                settingsController.setCapabilities(caps == null ? DeviceCapabilities.EMPTY
+                        : caps.cached(serial).orElse(DeviceCapabilities.EMPTY), d.sdkInt());
+            }
+            if (switching) {
+                loadedSerial = serial;
+                applied = serial == null ? SettingsStore.Saved.DEFAULTS : store.load(serial);
+                SettingsStore.Saved show = serial == null ? applied
+                        : Objects.requireNonNullElse(unapplied.remove(serial), applied);
+                settingsController.load(show.options(), show.preset());
+            }
+            if (d != null && caps != null && d.state() == DeviceState.DEVICE && caps.cached(serial).isEmpty()) {
+                fetchCapabilities(d, false);
+            }
+        } finally {
+            syncing = false;
         }
     }
 
@@ -242,27 +315,45 @@ public class MainController {
         });
     }
 
-    private void saveSettings() {
+    /** What the panel shows right now. */
+    private SettingsStore.Saved shown() {
+        return new SettingsStore.Saved(settingsController.optionsProperty().get(), settingsController.preset());
+    }
+
+    private boolean hasUnappliedChanges() {
+        return !shown().equals(applied);
+    }
+
+    /** Saves the panel for {@link #loadedSerial}. False (and a warning) if the file can't be written. */
+    private boolean saveSettings() {
         if (loadedSerial == null) {
-            return;
+            return false;
         }
+        SettingsStore.Saved now = shown();
         try {
-            store.save(loadedSerial, settingsController.optionsProperty().get(), settingsController.preset());
+            store.save(loadedSerial, now.options(), now.preset());
+            applied = now;
+            return true;
         } catch (UncheckedIOException e) {
-            logPanel.warn("Settings changed but could not be saved: " + e.getMessage());
+            logPanel.warn("Settings could not be saved: " + e.getMessage());
+            return false;
+        } finally {
+            refreshSession();
         }
     }
 
-    /** Restart with the new flags (§8). No confirmation: the user asked for exactly this. */
+    /** Saves the changes; a running mirror restarts with the new flags (§8), without asking: that's the point. */
     private void apply() {
         Device d = devicePanel.selected().get();
-        ScrcpyLauncher l = launcher;
-        if (d == null || l == null) {
+        if (d == null || !saveSettings()) {
             return;
         }
-        saveSettings();
+        ScrcpyLauncher l = launcher;
+        if (l == null || d.state() != DeviceState.DEVICE || !l.isRunning(d.serial())) {
+            logPanel.ok("Settings saved for " + d.displayName() + ".");
+            return;
+        }
         ScrcpyOptions o = options(d);
-        applyButton.setDisable(true);
         startButton.setDisable(true);
         logPanel.info("Applying settings to " + d.displayName() + ": restarting scrcpy.");
         Thread.ofVirtual().start(() -> l.start(d, o));
@@ -284,6 +375,9 @@ public class MainController {
             if (confirm.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
                 return;
             }
+        }
+        if (hasUnappliedChanges()) {
+            saveSettings(); // Start uses what the panel shows, so keep it (a failed save is only a warning)
         }
         ScrcpyOptions o = options(d);
         startButton.setDisable(true); // until the STARTING status arrives, so a double click can't start twice
@@ -307,6 +401,7 @@ public class MainController {
     public void showToolStatus(ToolValidator.Result r) {
         toolStatus.getStyleClass().removeAll(Styles.TEXT_MUTED, Styles.SUCCESS, Styles.DANGER);
         toolStatus.getStyleClass().add(r.ok() ? Styles.SUCCESS : Styles.DANGER);
+        alert(infoButton, !r.ok());
         toolStatus.setText(r.ok()
                 ? "Tools ready: scrcpy " + r.versionLine().orElse("?") + ", bundled adb OK."
                 : "Tools not ready. Open Tool paths (gear icon) to fix.");

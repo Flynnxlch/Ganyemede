@@ -2,24 +2,43 @@
 
 <?import atlantafx.base.controls.Card?>
 <?import com.flynnxchh.scrcpygui.ui.LogPanel?>
-<?import javafx.geometry.Insets?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ListView?>
 <?import javafx.scene.control.ScrollPane?>
-<?import javafx.scene.control.Separator?>
-<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.TextArea?>
 <?import javafx.scene.control.ToolBar?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
             fx:controller="com.flynnxchh.scrcpygui.ui.MainController">
+
+    <fx:define>
+        <!-- Placed by MainController: streamPane on the main page, windowPane in the right-hand panel. -->
+        <fx:include fx:id="settings" source="settings.fxml"/>
+
+        <!-- Content of the Info dropdown (toolbar "?" button). -->
+        <VBox fx:id="infoBox" styleClass="device-menu, info-menu" spacing="8">
+            <Label text="Command preview" styleClass="text-bold"/>
+            <HBox spacing="8" alignment="TOP_LEFT">
+                <TextArea fx:id="commandPreview" editable="false" wrapText="true" prefRowCount="4"
+                          HBox.hgrow="ALWAYS" styleClass="command-preview"
+                          promptText="Select a device to see the scrcpy command" accessibleText="Command preview"/>
+                <Button fx:id="copyCommandButton" disable="true" styleClass="button-icon, flat" accessibleText="Copy command">
+                    <graphic><FontIcon iconLiteral="mdal-content_copy"/></graphic>
+                    <tooltip><Tooltip text="Copy command"/></tooltip>
+                </Button>
+            </HBox>
+            <Label fx:id="toolStatus" text="Checking tools…" wrapText="true" styleClass="text-muted"/>
+        </VBox>
+    </fx:define>
 
     <top>
         <ToolBar>
@@ -31,7 +50,15 @@
                 <graphic><FontIcon iconLiteral="mdmz-phone_android"/></graphic>
                 <tooltip><Tooltip text="Devices"/></tooltip>
             </Button>
+            <Button fx:id="infoButton" styleClass="button-icon, flat" accessibleText="Command preview and tool status">
+                <graphic><FontIcon iconLiteral="mdal-help_outline"/></graphic>
+                <tooltip><Tooltip text="Command preview and tool status"/></tooltip>
+            </Button>
             <Pane HBox.hgrow="ALWAYS"/>
+            <Button fx:id="logsButton" styleClass="button-icon, flat" accessibleText="Logs">
+                <graphic><FontIcon fx:id="logsIcon" iconLiteral="mdal-article"/></graphic>
+                <tooltip><Tooltip fx:id="logsTip" text="Logs"/></tooltip>
+            </Button>
             <Button fx:id="toolPathsButton" styleClass="button-icon, flat" accessibleText="Tool paths">
                 <graphic><FontIcon iconLiteral="mdmz-settings"/></graphic>
                 <tooltip><Tooltip text="Tool paths"/></tooltip>
@@ -61,75 +88,58 @@
     </left>
 
     <center>
-        <ScrollPane fitToWidth="true" fitToHeight="true" styleClass="edge-to-edge">
-        <VBox styleClass="panel" spacing="16">
-            <Card>
-                <header>
-                    <HBox spacing="12" alignment="CENTER_LEFT">
-                        <FontIcon iconLiteral="mdmz-phone_android" iconSize="28"/>
-                        <Label fx:id="sessionTitle" text="No device selected" styleClass="title-3"/>
-                        <Pane HBox.hgrow="ALWAYS"/>
-                        <Label fx:id="sessionBadge" text="Idle" styleClass="status-badge"/>
-                    </HBox>
-                </header>
-                <body>
-                    <GridPane hgap="16" vgap="8">
-                        <Label text="Model" styleClass="text-muted" GridPane.rowIndex="0"/>
-                        <Label fx:id="modelValue" text="—" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
-                        <Label text="Serial" styleClass="text-muted" GridPane.rowIndex="1"/>
-                        <Label fx:id="serialValue" text="—" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
-                        <Label text="Android" styleClass="text-muted" GridPane.rowIndex="2"/>
-                        <Label fx:id="androidValue" text="—" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
-                        <Label fx:id="sessionHint" wrapText="true" visible="false" managed="false" styleClass="hint-banner"
-                               GridPane.columnIndex="0" GridPane.rowIndex="3" GridPane.columnSpan="2"/>
-                    </GridPane>
-                </body>
-                <footer>
-                    <HBox spacing="8">
-                        <Button fx:id="startButton" text="Start" disable="true" styleClass="accent">
-                            <graphic><FontIcon iconLiteral="mdmz-play_arrow"/></graphic>
-                        </Button>
-                        <Button fx:id="stopButton" text="Stop" disable="true" styleClass="button-outlined">
-                            <graphic><FontIcon iconLiteral="mdmz-stop"/></graphic>
-                        </Button>
-                        <Button fx:id="applyButton" text="Apply" disable="true">
-                            <graphic><FontIcon iconLiteral="mdal-check"/></graphic>
-                        </Button>
-                    </HBox>
-                </footer>
-            </Card>
-            <VBox spacing="6">
-                <Label text="Command preview" styleClass="text-muted"/>
-                <HBox spacing="8" alignment="CENTER_LEFT">
-                    <TextField fx:id="commandPreview" editable="false" HBox.hgrow="ALWAYS" styleClass="command-preview"
-                               promptText="Select a device to see the scrcpy command" accessibleText="Command preview"/>
-                    <Button fx:id="copyCommandButton" disable="true" styleClass="button-icon, flat" accessibleText="Copy command">
-                        <graphic><FontIcon iconLiteral="mdal-content_copy"/></graphic>
-                        <tooltip><Tooltip text="Copy command"/></tooltip>
-                    </Button>
-                </HBox>
-            </VBox>
-            <Label fx:id="toolStatus" text="Checking tools…" wrapText="true" styleClass="text-muted"/>
-        </VBox>
-        </ScrollPane>
+        <StackPane>
+            <ScrollPane fx:id="mainPage" fitToWidth="true" styleClass="edge-to-edge">
+                <VBox fx:id="mainContent" styleClass="panel" spacing="20">
+                    <Card>
+                        <header>
+                            <HBox spacing="12" alignment="CENTER_LEFT">
+                                <FontIcon iconLiteral="mdmz-phone_android" iconSize="28"/>
+                                <Label fx:id="sessionTitle" text="No device selected" styleClass="title-3"/>
+                                <Pane HBox.hgrow="ALWAYS"/>
+                                <Label fx:id="sessionBadge" text="Idle" styleClass="status-badge"/>
+                            </HBox>
+                        </header>
+                        <body>
+                            <GridPane hgap="16" vgap="8">
+                                <Label text="Model" styleClass="text-muted" GridPane.rowIndex="0"/>
+                                <Label fx:id="modelValue" text="—" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+                                <Label text="Serial" styleClass="text-muted" GridPane.rowIndex="1"/>
+                                <Label fx:id="serialValue" text="—" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+                                <Label text="Android" styleClass="text-muted" GridPane.rowIndex="2"/>
+                                <Label fx:id="androidValue" text="—" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+                                <Label fx:id="sessionHint" wrapText="true" visible="false" managed="false" styleClass="hint-banner"
+                                       GridPane.columnIndex="0" GridPane.rowIndex="3" GridPane.columnSpan="2"/>
+                            </GridPane>
+                        </body>
+                        <footer>
+                            <HBox spacing="8">
+                                <Button fx:id="startButton" text="Start" disable="true" styleClass="accent">
+                                    <graphic><FontIcon iconLiteral="mdmz-play_arrow"/></graphic>
+                                </Button>
+                                <Button fx:id="stopButton" text="Stop" disable="true" styleClass="button-outlined">
+                                    <graphic><FontIcon iconLiteral="mdmz-stop"/></graphic>
+                                </Button>
+                            </HBox>
+                        </footer>
+                    </Card>
+                    <!-- MainController adds the Presets / Video / Audio block here. -->
+                </VBox>
+            </ScrollPane>
+            <LogPanel fx:id="logPanel" visible="false"/>
+        </StackPane>
     </center>
 
     <right>
-        <HBox>
+        <HBox fx:id="rightPane">
         <VBox styleClass="side-rail" alignment="TOP_CENTER">
-            <Button fx:id="settingsToggle" styleClass="button-icon, flat" accessibleText="Hide settings">
+            <Button fx:id="settingsToggle" styleClass="button-icon, flat" accessibleText="Hide window settings">
                 <graphic><FontIcon fx:id="settingsToggleIcon" iconLiteral="mdal-chevron_right"/></graphic>
-                <tooltip><Tooltip fx:id="settingsToggleTip" text="Hide settings"/></tooltip>
+                <tooltip><Tooltip fx:id="settingsToggleTip" text="Hide window settings"/></tooltip>
             </Button>
         </VBox>
-        <ScrollPane fx:id="settingsPane" fitToWidth="true" prefWidth="280" minWidth="240" styleClass="edge-to-edge">
-            <fx:include fx:id="settings" source="settings.fxml"/>
-        </ScrollPane>
+        <ScrollPane fx:id="settingsPane" fitToWidth="true" prefWidth="280" minWidth="240" styleClass="edge-to-edge"/>
         </HBox>
     </right>
-
-    <bottom>
-        <LogPanel fx:id="logPanel"/>
-    </bottom>
 
 </BorderPane>

@@ -159,3 +159,27 @@
     -fx-text-fill: -color-fg-muted;
     -fx-font-size: 0.9em;
 }
+
+/* Video / Audio blocks on the main page. */
+.settings-card {
+    -fx-padding: 12 16 16 16;
+    -fx-background-color: -color-bg-subtle;
+    -fx-background-radius: 8;
+    -fx-border-color: -color-border-muted;
+    -fx-border-radius: 8;
+}
+
+.settings-card .section-title {
+    -fx-padding: 0;
+}
+
+/* Info dropdown (command preview + tool status). */
+.info-menu {
+    -fx-pref-width: 520;
+    -fx-padding: 12;
+}
+
+/* Toolbar icon that needs a look: new warnings in the log, tools not ready. */
+.button.has-alert .ikonli-font-icon {
+    -fx-icon-color: -color-danger-fg;
+}

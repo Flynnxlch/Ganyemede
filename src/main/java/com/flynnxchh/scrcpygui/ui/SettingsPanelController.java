@@ -16,6 +16,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.function.Function;
+import javafx.beans.binding.Bindings;
+import javafx.beans.binding.DoubleBinding;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.value.ObservableValue;
@@ -27,6 +29,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Slider;
 import javafx.scene.control.Spinner;
 import javafx.scene.control.SpinnerValueFactory.IntegerSpinnerValueFactory;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
@@ -34,14 +37,23 @@ import javafx.util.StringConverter;
 
 /**
  * Wiring for settings.fxml: controls ⇄ {@link ScrcpyOptions} (CLAUDE.md §10). Holds no device logic; MainController
- * loads a device's saved options with {@link #load} and listens to {@link #optionsProperty()}.
+ * loads a device's saved options with {@link #load}, listens to {@link #optionsProperty()}, and places the two
+ * blocks ({@link #streamPane()} on the main page, {@link #windowPane()} in the side panel).
  */
 public class SettingsPanelController {
 
     static final String AUTOMATIC = "Automatic";
     private static final int CUSTOM_QUALITY = -1;
+    /** Video and Audio sit side by side when each column gets at least this much width. */
+    private static final double MIN_COLUMN = 280;
 
-    @FXML private VBox root;
+    @FXML private VBox streamPane;
+    @FXML private VBox windowPane;
+    @FXML private FlowPane streamColumns;
+    @FXML private VBox videoCard;
+    @FXML private VBox audioCard;
+    @FXML private Button apply;
+    @FXML private Label pendingHint;
     @FXML private ComboBox<Preset> preset;
     @FXML private Button refreshCaps;
     @FXML private Button reset;
@@ -162,7 +174,7 @@ public class SettingsPanelController {
             onEdited.run();
         });
         placeNextToApp.setOnAction(e -> {
-            Window w = root.getScene().getWindow();
+            Window w = placeNextToApp.getScene().getWindow();
             // shortcut: JavaFX coordinates are DPI-scaled; check scrcpy lands in the same spot at 150 % in Phase 8.
             loading = true;
             customPosition.setSelected(true);
@@ -171,7 +183,36 @@ public class SettingsPanelController {
             loading = false;
             userEdit();
         });
+        // Side by side when there's room for two columns, stacked otherwise; -1 keeps rounding from wrapping early.
+        DoubleBinding column = Bindings.createDoubleBinding(() -> {
+            double w = streamColumns.getWidth();
+            return w >= 2 * MIN_COLUMN + streamColumns.getHgap()
+                    ? Math.floor((w - streamColumns.getHgap()) / 2) - 1 : w;
+        }, streamColumns.widthProperty());
+        videoCard.prefWidthProperty().bind(column);
+        audioCard.prefWidthProperty().bind(column);
         load(ScrcpyOptions.defaults(), Preset.CUSTOM);
+    }
+
+    /** Presets, Video and Audio: shown on the main page. */
+    VBox streamPane() {
+        return streamPane;
+    }
+
+    /** Window and Behaviour: shown in the right-hand panel. */
+    VBox windowPane() {
+        return windowPane;
+    }
+
+    void setOnApply(Runnable r) {
+        apply.setOnAction(e -> r.run());
+    }
+
+    /** @param pending there are edits not applied yet (shows the hint); {@code canApply} also needs a device */
+    void setApplyState(boolean pending, boolean canApply) {
+        apply.setDisable(!(pending && canApply));
+        pendingHint.setVisible(pending);
+        pendingHint.setManaged(pending);
     }
 
     /** Fires after every user change (not after {@link #load}); MainController saves there. */
