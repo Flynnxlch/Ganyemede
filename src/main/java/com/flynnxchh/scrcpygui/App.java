@@ -59,7 +59,7 @@ public class App extends Application {
             } catch (UncheckedIOException e) {
                 controller.log().warn("Theme changed but could not be saved: " + e.getMessage());
             }
-        }, new SettingsStore(config.file().getParent()));
+        }, new SettingsStore(config.file().getParent()), config);
 
         // Sized from the usable screen area (no taskbar), so small or high-DPI screens fit: max = that area,
         // default = 70 % of it, min = 40 % of it. The center column scrolls when the window is very small.
@@ -72,7 +72,10 @@ public class App extends Application {
         stage.setMaxWidth(screen.getWidth());
         stage.setMaxHeight(screen.getHeight());
         stage.setScene(scene);
-        stage.setOnCloseRequest(e -> shutdown());
+        stage.setOnCloseRequest(e -> {
+            controller.stopTimers();
+            shutdown();
+        });
         Runtime.getRuntime().addShutdownHook(new Thread(this::shutdown));
         stage.show();
 

@@ -4,10 +4,13 @@ import com.flynnxchh.scrcpygui.adb.Device;
 import com.flynnxchh.scrcpygui.util.LogSink;
 import com.flynnxchh.scrcpygui.util.ProcessRunner;
 import com.flynnxchh.scrcpygui.util.ToolPaths;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.function.BiConsumer;
@@ -80,8 +83,16 @@ public final class ScrcpyLauncher {
         }
         String serial = device.serial();
         ScrcpySession old = sessions.get(serial);
+        options.recordFile().map(Path::getParent).ifPresent(dir -> {
+            try {
+                Files.createDirectories(dir); // scrcpy fails on a missing folder
+            } catch (IOException e) {
+                log.warn("[" + serial + "] Could not create the recordings folder " + dir + ": " + e.getMessage());
+            }
+        });
         ScrcpySession s = new ScrcpySession(serial, log,
-                st -> uiExecutor.execute(() -> listener.accept(serial, st)), runningAfter, stopTimeout);
+                st -> uiExecutor.execute(() -> listener.accept(serial, st)), runningAfter, stopTimeout,
+                options.recordFile());
         // The new session is shown as starting before the old one stops, so Start stays disabled during a restart.
         s.markStarting();
         sessions.put(serial, s);
@@ -102,6 +113,12 @@ public final class ScrcpyLauncher {
     public ScrcpySession.Status status(String serial) {
         ScrcpySession s = sessions.get(serial);
         return s == null ? ScrcpySession.Status.IDLE : s.status();
+    }
+
+    /** The recording in progress for {@code serial}, if it's running with {@code --record}. */
+    public Optional<ScrcpySession.Recording> recording(String serial) {
+        ScrcpySession s = sessions.get(serial);
+        return s == null ? Optional.empty() : s.recording();
     }
 
     public boolean isRunning(String serial) {

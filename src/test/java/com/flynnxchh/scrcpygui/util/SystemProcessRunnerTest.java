@@ -1,5 +1,6 @@
 package com.flynnxchh.scrcpygui.util;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -29,6 +30,19 @@ class SystemProcessRunnerTest {
         assertEquals(0, r.exitCode());
         assertEquals("hi", r.stdout().strip());
         assertFalse(r.timedOut());
+    }
+
+    @Test
+    void runBinary_keepsRawBytes() {
+        byte[] want = {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, (byte) 0xFF};
+        // Writes the bytes straight to the stdout stream, so no console encoding touches them.
+        BinaryProcessResult r = runner.runBinary(List.of("powershell", "-NoProfile", "-Command",
+                "$b=[byte[]](0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A,0x00,0xFF);"
+                        + "$o=[Console]::OpenStandardOutput();$o.Write($b,0,$b.Length);$o.Flush()"),
+                here, Map.of(), Duration.ofSeconds(30));
+
+        assertEquals(0, r.exitCode(), r.stderr());
+        assertArrayEquals(want, r.stdout());
     }
 
     @Test

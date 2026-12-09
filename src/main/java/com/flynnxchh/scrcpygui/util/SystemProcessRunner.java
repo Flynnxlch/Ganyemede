@@ -23,6 +23,14 @@ public final class SystemProcessRunner implements ProcessRunner {
 
     @Override
     public ProcessResult run(List<String> command, Path workingDir, Map<String, String> env, Duration timeout) {
+        BinaryProcessResult r = runBinary(command, workingDir, env, timeout);
+        return new ProcessResult(r.exitCode(), new String(r.stdout(), StandardCharsets.UTF_8), r.stderr(),
+                r.timedOut());
+    }
+
+    @Override
+    public BinaryProcessResult runBinary(List<String> command, Path workingDir, Map<String, String> env,
+                                         Duration timeout) {
         LOG.log(System.Logger.Level.INFO, "Run: " + command + " in " + workingDir);
         ProcessBuilder pb = new ProcessBuilder(command).directory(workingDir.toFile());
         pb.environment().putAll(env);
@@ -31,7 +39,7 @@ public final class SystemProcessRunner implements ProcessRunner {
             p = pb.start();
         } catch (IOException e) {
             LOG.log(System.Logger.Level.WARNING, "Could not start " + command.get(0) + ": " + e.getMessage());
-            return new ProcessResult(-1, "", e.getMessage(), false);
+            return new BinaryProcessResult(-1, new byte[0], e.getMessage(), false);
         }
         try {
             p.getOutputStream().close(); // no stdin: a tool waiting for input would otherwise hang until the timeout
@@ -39,8 +47,8 @@ public final class SystemProcessRunner implements ProcessRunner {
             // the process may already have exited; nothing to close
         }
         // Both pipes are drained concurrently, or a full buffer on one blocks the process (§8).
-        CompletableFuture<String> out = CompletableFuture.supplyAsync(() -> read(p.getInputStream()), READERS);
-        CompletableFuture<String> err = CompletableFuture.supplyAsync(() -> read(p.getErrorStream()), READERS);
+        CompletableFuture<byte[]> out = CompletableFuture.supplyAsync(() -> read(p.getInputStream()), READERS);
+        CompletableFuture<byte[]> err = CompletableFuture.supplyAsync(() -> read(p.getErrorStream()), READERS);
 
         boolean exited;
         try {
@@ -55,7 +63,8 @@ public final class SystemProcessRunner implements ProcessRunner {
             p.destroyForcibly();
         }
         int code = exited ? p.exitValue() : -1;
-        ProcessResult result = new ProcessResult(code, collect(out), collect(err), !exited);
+        BinaryProcessResult result = new BinaryProcessResult(code, collect(out),
+                new String(collect(err), StandardCharsets.UTF_8), !exited);
         LOG.log(System.Logger.Level.INFO, "Exit " + code + (exited ? "" : " (timed out after " + timeout + ")")
                 + ": " + command.get(0));
         return result;
@@ -83,19 +92,19 @@ public final class SystemProcessRunner implements ProcessRunner {
         };
     }
 
-    private static String read(InputStream in) {
+    private static byte[] read(InputStream in) {
         try (in) {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            return in.readAllBytes();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
-    private static String collect(CompletableFuture<String> f) {
+    private static byte[] collect(CompletableFuture<byte[]> f) {
         try {
             return f.get(2, TimeUnit.SECONDS);
         } catch (Exception e) {
-            return ""; // stream broke or never closed after a kill; the exit code/timeout already tells the story
+            return new byte[0]; // stream broke or never closed after a kill; the exit code/timeout already tells the story
         }
     }
 }

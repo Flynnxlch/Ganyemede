@@ -3,6 +3,7 @@ package com.flynnxchh.scrcpygui.ui;
 import com.flynnxchh.scrcpygui.adb.Device;
 import com.flynnxchh.scrcpygui.adb.DeviceState;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpySession;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import javafx.scene.control.Label;
@@ -67,6 +68,13 @@ final class SessionPanelController {
             hints.add(XIAOMI_TIP);
         }
         setHint(hints);
+    }
+
+    /** {@code 01:05}, or {@code 01:02:03} from one hour on. */
+    static String elapsed(Duration d) {
+        long t = Math.max(0, d.toSeconds());
+        return t >= 3600 ? String.format("%02d:%02d:%02d", t / 3600, t / 60 % 60, t % 60)
+                : String.format("%02d:%02d", t / 60, t % 60);
     }
 
     static String badgeClass(ScrcpySession.State s) {

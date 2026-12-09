@@ -7,8 +7,10 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
@@ -45,6 +47,10 @@ public final class ScrcpySession {
         public static final Status IDLE = new Status(State.IDLE, Optional.empty(), List.of());
     }
 
+    /** An active recording: where it goes and when scrcpy started running (for the elapsed time). */
+    public record Recording(Path file, Instant since) {
+    }
+
     static final int TAIL_LINES = 15;
 
     private final String serial;
@@ -52,6 +58,7 @@ public final class ScrcpySession {
     private final Consumer<Status> listener;
     private final Duration runningAfter;
     private final Duration stopTimeout;
+    private final Optional<Path> recordFile;
     private final Deque<String> tail = new ArrayDeque<>();
     private final CompletableFuture<Status> ended = new CompletableFuture<>();
 
@@ -59,14 +66,17 @@ public final class ScrcpySession {
     private volatile boolean stopRequested;
     private volatile RunningProcess process;
     private volatile Thread reader;
+    private volatile Instant runningSince;
 
     /**
      * @param runningAfter how long scrcpy must stay alive before it counts as running
      * @param stopTimeout  how long {@link #stop()} waits after destroy() before forcing
+     * @param recordFile   the {@code --record} file of this launch, if any
      */
     ScrcpySession(String serial, LogSink log, Consumer<Status> listener, Duration runningAfter,
-                  Duration stopTimeout) {
+                  Duration stopTimeout, Optional<Path> recordFile) {
         this.serial = serial;
+        this.recordFile = recordFile;
         this.log = log;
         this.listener = listener;
         this.runningAfter = runningAfter;
@@ -109,6 +119,7 @@ public final class ScrcpySession {
             sleep(runningAfter);
             synchronized (this) {
                 if (status.state() == State.STARTING && p.isAlive()) {
+                    runningSince = Instant.now(); // before the listener runs, so the UI sees it with RUNNING
                     set(State.RUNNING, Optional.empty());
                 }
             }
@@ -144,6 +155,7 @@ public final class ScrcpySession {
             }
         }
         ScrcpyExitCode exit = ScrcpyExitCode.fromCode(code);
+        recordFile.ifPresent(this::reportRecording);
         if (stopRequested) {
             log.ok("[" + serial + "] Mirroring stopped.");
             end(withTail(State.STOPPED, null));
@@ -157,6 +169,28 @@ public final class ScrcpySession {
                     + (last.isEmpty() ? "" : " Last output: " + String.join(" | ", last)));
             end(s);
         }
+    }
+
+    private void reportRecording(Path file) {
+        long size;
+        try {
+            size = Files.exists(file) ? Files.size(file) : 0;
+        } catch (IOException e) {
+            size = 0;
+        }
+        if (size > 0) {
+            log.ok("[" + serial + "] Saved recording: " + file);
+        } else {
+            log.warn("[" + serial + "] No recording was saved (" + file + " is missing or empty). "
+                    + "See the scrcpy output above.");
+        }
+    }
+
+    /** The recording in progress, while the session is running with {@code --record}. */
+    public Optional<Recording> recording() {
+        Instant since = runningSince;
+        return recordFile.isPresent() && since != null && status.state() == State.RUNNING
+                ? Optional.of(new Recording(recordFile.get(), since)) : Optional.empty();
     }
 
     /**

@@ -1,18 +1,26 @@
 package com.flynnxchh.scrcpygui.adb;
 
 import static com.flynnxchh.scrcpygui.util.FakeProcessRunner.ok;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.flynnxchh.scrcpygui.util.BinaryProcessResult;
 import com.flynnxchh.scrcpygui.util.FakeProcessRunner;
 import com.flynnxchh.scrcpygui.util.ProcessResult;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class AdbServiceTest {
 
@@ -134,5 +142,79 @@ class AdbServiceTest {
 
         String msg = assertThrows(AdbException.class, adb::listDevices).getMessage();
         assertTrue(msg.contains("Android Studio") && msg.contains("doesn't match this client"), msg);
+    }
+
+    // ---- screenshots and key events (Phase 5) ----
+
+    static final List<String> SCREENCAP = List.of("-s", "R58N12ABCDE", "exec-out", "screencap", "-p");
+    static final byte[] PNG = {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, (byte) 0xFF, 0x0A, 0x0D};
+    static final LocalDateTime T = LocalDateTime.of(2026, 12, 9, 7, 5, 3);
+
+    @TempDir Path tmp;
+
+    private static BinaryProcessResult bin(int code, byte[] out, boolean timedOut) {
+        return new BinaryProcessResult(code, out, "", timedOut);
+    }
+
+    @Test
+    void captureScreenshot_execOut_writesBytesUntouched() throws IOException {
+        fake.whenBinary(SCREENCAP::equals, bin(0, PNG, false));
+        Path dir = tmp.resolve("new folder");
+
+        Path file = adb.captureScreenshot(USB, dir, T);
+
+        assertEquals(List.of(new FakeProcessRunner.Call(List.of(ADB.toString(), "-s", "R58N12ABCDE", "exec-out",
+                "screencap", "-p"), DIR)), fake.calls);
+        assertEquals(dir.resolve("SM_A525F_20261209_070503.png"), file);
+        assertArrayEquals(PNG, Files.readAllBytes(file));
+        try (var files = Files.list(dir)) {
+            assertEquals(1, files.count(), "no temp file left");
+        }
+    }
+
+    @Test
+    void captureScreenshot_failures_throwAndLeaveNoFile() throws IOException {
+        byte[] notPng = "error: closed\n".getBytes();
+        List<BinaryProcessResult> bad = List.of(bin(0, notPng, false), bin(0, new byte[0], false),
+                bin(1, PNG, false), bin(-1, PNG, true));
+        for (BinaryProcessResult r : bad) {
+            fake.whenBinary(SCREENCAP::equals, r);
+            Path dir = tmp.resolve("shots");
+            assertThrows(AdbException.class, () -> adb.captureScreenshot(USB, dir, T), r.toString());
+            if (Files.exists(dir)) {
+                try (var files = Files.list(dir)) {
+                    assertEquals(0, files.count(), "nothing written for " + r);
+                }
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(AdbKeyEvent.class)
+    void sendKeyEvent_runsInputKeyevent(AdbKeyEvent key) {
+        List<String> args = List.of("-s", "R58N12ABCDE", "shell", "input", "keyevent", key.keycode());
+        fake.whenArgs(args, ok(""));
+
+        adb.sendKeyEvent("R58N12ABCDE", key);
+
+        assertEquals(1, fake.calls.size());
+        assertEquals(ADB.toString(), fake.calls.get(0).command().get(0));
+        assertEquals(args, fake.calls.get(0).command().subList(1, 7));
+    }
+
+    @Test
+    void keycodes_matchAndroidNames() {
+        assertEquals(List.of("KEYCODE_BACK", "KEYCODE_HOME", "KEYCODE_APP_SWITCH", "KEYCODE_VOLUME_DOWN",
+                "KEYCODE_VOLUME_UP", "KEYCODE_WAKEUP", "KEYCODE_POWER"),
+                java.util.Arrays.stream(AdbKeyEvent.values()).map(AdbKeyEvent::keycode).toList());
+    }
+
+    @Test
+    void sendKeyEvent_failure_throws() {
+        fake.whenArgs(List.of("-s", "R58N12ABCDE", "shell", "input", "keyevent", "KEYCODE_HOME"),
+                new ProcessResult(1, "", "error: device offline", false));
+
+        AdbException e = assertThrows(AdbException.class, () -> adb.sendKeyEvent("R58N12ABCDE", AdbKeyEvent.HOME));
+        assertTrue(e.getMessage().contains("device offline"), e.getMessage());
     }
 }

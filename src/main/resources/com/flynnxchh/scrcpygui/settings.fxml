@@ -53,6 +53,8 @@
                 <VBox styleClass="field">
                     <Label text="Resolution" labelFor="$resolution"/>
                     <ComboBox fx:id="resolution" maxWidth="Infinity" accessibleText="Resolution"/>
+                    <Label fx:id="resolutionHint" text="Camera size is set, so it decides the resolution."
+                           wrapText="true" visible="false" managed="false" styleClass="field-hint"/>
                 </VBox>
                 <VBox styleClass="field">
                     <Label text="Frame rate" labelFor="$fps"/>
@@ -82,6 +84,27 @@
                     <ComboBox fx:id="source" maxWidth="Infinity" accessibleText="Video source"/>
                     <Label fx:id="cameraHint" text="Camera mirroring requires Android 12 (API 31) or newer."
                            wrapText="true" visible="false" managed="false" styleClass="field-hint"/>
+                </VBox>
+                <!-- Shown only when Video source is Camera (Android 12+). -->
+                <VBox fx:id="cameraBox" spacing="10" visible="false" managed="false">
+                    <VBox styleClass="field">
+                        <Label text="Camera" labelFor="$cameraFacing"/>
+                        <ComboBox fx:id="cameraFacing" maxWidth="Infinity" accessibleText="Camera facing">
+                            <tooltip><Tooltip text="Which camera to mirror: back, front or an external (USB) camera"/></tooltip>
+                        </ComboBox>
+                    </VBox>
+                    <VBox styleClass="field">
+                        <Label text="Camera size" labelFor="$cameraSize"/>
+                        <ComboBox fx:id="cameraSize" maxWidth="Infinity" accessibleText="Camera size">
+                            <tooltip><Tooltip text="A size from the device's camera list; it overrides Resolution"/></tooltip>
+                        </ComboBox>
+                    </VBox>
+                    <VBox styleClass="field">
+                        <Label text="Camera frame rate" labelFor="$cameraFps"/>
+                        <ComboBox fx:id="cameraFps" maxWidth="Infinity" accessibleText="Camera frame rate">
+                            <tooltip><Tooltip text="Default lets Android choose (usually 30 fps)"/></tooltip>
+                        </ComboBox>
+                    </VBox>
                 </VBox>
                 <VBox styleClass="field">
                     <Label text="Display" labelFor="$display"/>
@@ -166,9 +189,27 @@
         <ToggleSwitch fx:id="control" text="Control device" selected="true">
             <tooltip><Tooltip text="Off = view only: mouse and keyboard don't reach the phone"/></tooltip>
         </ToggleSwitch>
-        <CheckBox fx:id="stayAwake" text="Stay awake"/>
+        <CheckBox fx:id="stayAwake" text="Stay awake while charging">
+            <tooltip><Tooltip text="The phone doesn't go to sleep while scrcpy runs, as long as it's plugged in (USB or a charger)"/></tooltip>
+        </CheckBox>
         <CheckBox fx:id="showTouches" text="Show touches"/>
-        <CheckBox fx:id="turnScreenOff" text="Turn screen off"/>
+        <CheckBox fx:id="turnScreenOff" text="Turn screen off">
+            <tooltip><Tooltip text="The phone's screen goes dark right away; you still see and control it here"/></tooltip>
+        </CheckBox>
+        <Label text="Tip: turn on both to keep a charging phone controllable with its screen dark. If it fell asleep, use Wake in the device card."
+               wrapText="true" styleClass="field-hint"/>
         <CheckBox fx:id="powerOffOnClose" text="Power off on close"/>
+
+        <Label text="Recording" styleClass="section-title"/>
+        <Separator/>
+        <VBox styleClass="field">
+            <Label text="Format" labelFor="$recordFormat"/>
+            <ComboBox fx:id="recordFormat" maxWidth="Infinity" accessibleText="Recording format"/>
+        </VBox>
+        <CheckBox fx:id="recordWithoutWindow" text="Record without window">
+            <tooltip><Tooltip text="Records in the background: no mirror window and no sound on the PC"/></tooltip>
+        </CheckBox>
+        <Label fx:id="recordHint" text="Turn on Record in the device card to use these." wrapText="true"
+               styleClass="field-hint"/>
     </VBox>
 </VBox>

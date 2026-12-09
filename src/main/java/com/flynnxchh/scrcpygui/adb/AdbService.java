@@ -1,9 +1,17 @@
 package com.flynnxchh.scrcpygui.adb;
 
+import com.flynnxchh.scrcpygui.util.BinaryProcessResult;
+import com.flynnxchh.scrcpygui.util.MediaFileNames;
 import com.flynnxchh.scrcpygui.util.ProcessResult;
 import com.flynnxchh.scrcpygui.util.ProcessRunner;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
+import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -26,6 +34,11 @@ public final class AdbService {
     static final Duration DETAILS_TIMEOUT = Duration.ofSeconds(2);
     // adb connect to an unreachable IP waits for the TCP timeout, which is longer than a normal call.
     static final Duration NETWORK_TIMEOUT = Duration.ofSeconds(20);
+
+    static final Duration KEY_TIMEOUT = Duration.ofSeconds(5);
+    // A full-resolution PNG can take a few seconds to encode on slow phones, and longer over Wi-Fi.
+    static final Duration SCREENSHOT_TIMEOUT = Duration.ofSeconds(15);
+    private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
 
     static final String CONFLICT_FIX = "Another adb version is running (often Android Studio's SDK adb), so the two "
             + "adb servers keep replacing each other. Close Android Studio and other adb tools, then press Refresh.";
@@ -115,6 +128,51 @@ public final class AdbService {
         return run("Disconnect " + hostPort, TIMEOUT, "disconnect", hostPort).strip();
     }
 
+    /** {@code adb -s <serial> shell input keyevent <KEYCODE>}. */
+    public void sendKeyEvent(String serial, AdbKeyEvent key) {
+        run(key.label(), KEY_TIMEOUT, "-s", serial, "shell", "input", "keyevent", key.keycode());
+    }
+
+    /**
+     * Saves the screen as {@code <model>_<yyyyMMdd_HHmmss>.png} in {@code targetDir} (created if needed) and returns
+     * the file. Uses {@code exec-out}, not {@code shell}: shell can rewrite line endings and corrupt the PNG.
+     * Nothing is written unless the output really is a PNG.
+     */
+    public Path captureScreenshot(Device device, Path targetDir) {
+        return captureScreenshot(device, targetDir, LocalDateTime.now());
+    }
+
+    Path captureScreenshot(Device device, Path targetDir, LocalDateTime time) {
+        List<String> cmd = List.of(adb.toString(), "-s", device.serial(), "exec-out", "screencap", "-p");
+        BinaryProcessResult r = runner.runBinary(cmd, workingDir, Map.of(), SCREENSHOT_TIMEOUT);
+        String text = new String(r.stdout(), 0, Math.min(r.stdout().length, 512), StandardCharsets.UTF_8);
+        check("Take screenshot", SCREENSHOT_TIMEOUT, r.exitCode(), r.timedOut(), text, r.stderr());
+        byte[] png = r.stdout();
+        if (png.length <= PNG_SIGNATURE.length
+                || !Arrays.equals(png, 0, PNG_SIGNATURE.length, PNG_SIGNATURE, 0, PNG_SIGNATURE.length)) {
+            throw new AdbException("Take screenshot failed: the phone didn't return a PNG image"
+                    + (png.length == 0 ? " (empty output)." : ". Is the screen locked by a secure app?"));
+        }
+        Path file = targetDir.resolve(MediaFileNames.name(device.model(), device.serial(), time, "png"));
+        Path tmp = null;
+        try {
+            Files.createDirectories(targetDir);
+            tmp = Files.createTempFile(targetDir, ".screenshot-", ".tmp");
+            Files.write(tmp, png);
+            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            return file;
+        } catch (IOException e) {
+            if (tmp != null) {
+                try {
+                    Files.deleteIfExists(tmp);
+                } catch (IOException ignored) {
+                    // best effort; the error below is what matters
+                }
+            }
+            throw new AdbException("Could not save the screenshot in " + targetDir + ": " + e.getMessage());
+        }
+    }
+
     /** Trims user input and appends {@code :5555} when no port is given; empty if it isn't a host[:port]. */
     public static Optional<String> normalizeHostPort(String input) {
         String s = input == null ? "" : input.strip();
@@ -130,19 +188,25 @@ public final class AdbService {
         cmd.add(adb.toString());
         cmd.addAll(List.of(args));
         ProcessResult r = runner.run(cmd, workingDir, Map.of(), timeout);
-        String all = r.stdout() + "\n" + r.stderr();
+        check(action, timeout, r.exitCode(), r.timedOut(), r.stdout(), r.stderr());
+        return r.stdout();
+    }
+
+    /** Throws a user-readable {@link AdbException} for a version conflict, a timeout or a failed exit. */
+    private static void check(String action, Duration timeout, int exitCode, boolean timedOut, String stdout,
+                              String stderr) {
+        String all = stdout + "\n" + stderr;
         if (isVersionConflict(all)) {
             throw new AdbException(CONFLICT_FIX + " (adb said: " + firstLine(conflictLine(all)) + ")");
         }
-        if (r.timedOut()) {
+        if (timedOut) {
             throw new AdbException(action + " timed out after " + timeout.toSeconds() + " s.");
         }
-        if (r.exitCode() != 0) {
-            String detail = firstLine(r.stderr().isBlank() ? r.stdout() : r.stderr());
-            throw new AdbException(action + " failed (adb exit code " + r.exitCode() + ")"
+        if (exitCode != 0) {
+            String detail = firstLine(stderr.isBlank() ? stdout : stderr);
+            throw new AdbException(action + " failed (adb exit code " + exitCode + ")"
                     + (detail.isEmpty() ? "." : ": " + detail));
         }
-        return r.stdout();
     }
 
     // ---- pure parsers (package-visible for tests) ----

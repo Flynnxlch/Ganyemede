@@ -5,6 +5,8 @@ import com.flynnxchh.scrcpygui.scrcpy.DeviceCapabilities;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.AudioCodec;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.AudioSource;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.CameraFacing;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.RecordFormat;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.CaptureOrientation;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.VideoCodec;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.VideoSource;
@@ -14,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Function;
 import javafx.beans.binding.Bindings;
@@ -58,6 +61,7 @@ public class SettingsPanelController {
     @FXML private Button refreshCaps;
     @FXML private Button reset;
     @FXML private ComboBox<Integer> resolution;
+    @FXML private Label resolutionHint;
     @FXML private ComboBox<Integer> fps;
     @FXML private ComboBox<Integer> quality;
     @FXML private HBox customBitRateRow;
@@ -67,6 +71,10 @@ public class SettingsPanelController {
     @FXML private ComboBox<String> encoder;
     @FXML private ComboBox<VideoSource> source;
     @FXML private Label cameraHint;
+    @FXML private VBox cameraBox;
+    @FXML private ComboBox<Optional<CameraFacing>> cameraFacing;
+    @FXML private ComboBox<String> cameraSize;
+    @FXML private ComboBox<Integer> cameraFps;
     @FXML private ComboBox<Integer> display;
     @FXML private ComboBox<CaptureOrientation> orientation;
     @FXML private CheckBox orientationLock;
@@ -91,15 +99,19 @@ public class SettingsPanelController {
     @FXML private CheckBox showTouches;
     @FXML private CheckBox turnScreenOff;
     @FXML private CheckBox powerOffOnClose;
+    @FXML private ComboBox<RecordFormat> recordFormat;
+    @FXML private CheckBox recordWithoutWindow;
+    @FXML private Label recordHint;
 
     private final ReadOnlyObjectWrapper<ScrcpyOptions> options = new ReadOnlyObjectWrapper<>(ScrcpyOptions.defaults());
-    /** Fields this panel doesn't show yet (camera, record: Phase 5) are carried over from here. */
+    /** The record file isn't a control (MainController adds it per launch), so it's carried over from here. */
     private ScrcpyOptions base = ScrcpyOptions.defaults();
     private DeviceCapabilities caps = DeviceCapabilities.EMPTY;
     private OptionalInt sdk = OptionalInt.empty();
     private boolean loading; // guard: programmatic changes must not count as user edits (no listener loops)
     private Runnable onEdited = () -> { };
     private Preset committedPreset;
+    private boolean recordArmed;
 
     @FXML
     private void initialize() {
@@ -124,6 +136,17 @@ public class SettingsPanelController {
             case AV1 -> "AV1";
         }));
         source.setConverter(labels(s -> s == VideoSource.DISPLAY ? "Display" : "Camera"));
+        cameraFacing.getItems().setAll(Optional.empty(), Optional.of(CameraFacing.BACK),
+                Optional.of(CameraFacing.FRONT), Optional.of(CameraFacing.EXTERNAL));
+        cameraFacing.setConverter(labels(f -> f.map(c -> switch (c) {
+            case BACK -> "Back camera";
+            case FRONT -> "Front camera";
+            case EXTERNAL -> "External camera";
+        }).orElse("Default (first camera)")));
+        cameraFps.getItems().setAll(0, 15, 24, 30, 60);
+        cameraFps.setConverter(labels(v -> v == 0 ? "Default" : v + " fps"));
+        recordFormat.getItems().setAll(RecordFormat.values());
+        recordFormat.setConverter(labels(f -> f.name()));
         display.setConverter(labels(id -> caps.displays().stream().filter(d -> d.id() == id).findFirst()
                 .map(Object::toString).orElse(Integer.toString(id))));
         orientation.getItems().setAll(CaptureOrientation.values());
@@ -153,6 +176,7 @@ public class SettingsPanelController {
         preset.valueProperty().addListener((o, a, p) -> presetChosen(p));
         // These two run before the generic edit listener below, so the edit already sees consistent values.
         codec.valueProperty().addListener((o, a, b) -> quietly(() -> fillEncoders(currentEncoder())));
+        cameraFacing.valueProperty().addListener((o, a, b) -> quietly(() -> fillCameraSizes(currentCameraSize())));
         quality.valueProperty().addListener((o, a, chosen) -> {
             if (chosen != null && chosen == CUSTOM_QUALITY) { // start the slider at the bitrate in use, not an old value
                 quietly(() -> bitRateSlider.setValue(options.get().videoBitRateM()));
@@ -167,7 +191,8 @@ public class SettingsPanelController {
                 customPosition.selectedProperty(), windowX.valueProperty(), windowY.valueProperty(),
                 windowWidth.valueProperty(), windowHeight.valueProperty(), control.selectedProperty(),
                 stayAwake.selectedProperty(), showTouches.selectedProperty(), turnScreenOff.selectedProperty(),
-                powerOffOnClose.selectedProperty());
+                powerOffOnClose.selectedProperty(), cameraFacing.valueProperty(), cameraSize.valueProperty(),
+                cameraFps.valueProperty(), recordFormat.valueProperty(), recordWithoutWindow.selectedProperty());
         edits.forEach(v -> v.addListener((o, a, b) -> userEdit()));
         reset.setOnAction(e -> {
             load(ScrcpyOptions.defaults(), Preset.CUSTOM);
@@ -233,6 +258,12 @@ public class SettingsPanelController {
         return options.getReadOnlyProperty();
     }
 
+    /** Record is turned on in the device card: the record options apply to the next launch. */
+    void setRecordArmed(boolean armed) {
+        recordArmed = armed;
+        updateEnabled();
+    }
+
     Preset preset() {
         return preset.getValue();
     }
@@ -252,6 +283,11 @@ public class SettingsPanelController {
             fillEncoders(o.videoEncoder().orElse(AUTOMATIC));
             fillSources(o.videoSource());
             fillDisplays(o.displayId());
+            cameraFacing.setValue(o.cameraFacing());
+            fillCameraSizes(o.cameraSize().orElse(AUTOMATIC));
+            select(cameraFps, o.cameraFps());
+            recordFormat.setValue(o.recordFormat());
+            recordWithoutWindow.setSelected(o.recordWithoutWindow());
             orientation.setValue(o.orientation());
             orientationLock.setSelected(o.orientationLock());
             audio.setSelected(o.audioEnabled());
@@ -294,6 +330,7 @@ public class SettingsPanelController {
             fillEncoders(currentEncoder());
             fillSources(source.getValue());
             fillDisplays(display.getValue() == null ? 0 : display.getValue());
+            fillCameraSizes(currentCameraSize());
         } finally {
             loading = false;
         }
@@ -349,6 +386,7 @@ public class SettingsPanelController {
                 ? (int) Math.round(bitRateSlider.getValue()) : quality.getValue();
         String enc = currentEncoder();
         boolean pos = customPosition.isSelected();
+        String camSize = currentCameraSize();
         return base.toBuilder()
                 .maxSize(orZero(resolution.getValue()))
                 .maxFps(orZero(fps.getValue()))
@@ -375,6 +413,13 @@ public class SettingsPanelController {
                 .showTouches(showTouches.isSelected())
                 .turnScreenOff(turnScreenOff.isSelected())
                 .powerOffOnClose(powerOffOnClose.isSelected())
+                .cameraFacing(Objects.requireNonNullElse(cameraFacing.getValue(), Optional.<CameraFacing>empty())
+                        .orElse(null))
+                .cameraSize(AUTOMATIC.equals(camSize) ? null : camSize)
+                .cameraFps(orZero(cameraFps.getValue()))
+                .record(base.recordFile().orElse(null),
+                        Objects.requireNonNullElse(recordFormat.getValue(), RecordFormat.MP4),
+                        recordWithoutWindow.isSelected())
                 .build();
     }
 
@@ -382,7 +427,18 @@ public class SettingsPanelController {
         boolean customQuality = quality.getValue() != null && quality.getValue() == CUSTOM_QUALITY;
         customBitRateRow.setVisible(customQuality);
         customBitRateRow.setManaged(customQuality);
-        display.setDisable(source.getValue() == VideoSource.CAMERA);
+        boolean camera = source.getValue() == VideoSource.CAMERA;
+        display.setDisable(camera);
+        cameraBox.setVisible(camera);
+        cameraBox.setManaged(camera);
+        // §10: an explicit camera size and --max-size both pick the size; the builder keeps the camera size.
+        boolean sizeWins = camera && !AUTOMATIC.equals(currentCameraSize());
+        resolution.setDisable(sizeWins);
+        resolutionHint.setVisible(sizeWins);
+        resolutionHint.setManaged(sizeWins);
+        recordWithoutWindow.setDisable(!recordArmed);
+        recordHint.setVisible(!recordArmed);
+        recordHint.setManaged(!recordArmed);
         boolean audioOk = DeviceCapabilities.audioAllowed(sdk);
         // Tooltips don't show on disabled controls in JavaFX, so the reason is a visible hint instead.
         audioHint.setVisible(!audioOk);
@@ -412,6 +468,29 @@ public class SettingsPanelController {
         }
         encoder.getItems().setAll(items);
         encoder.setValue(items.contains(wanted) ? wanted : AUTOMATIC);
+    }
+
+    /**
+     * Automatic + the sizes of the cameras with the chosen facing. Keeps {@code wanted} while the device hasn't
+     * been queried, like the encoder list, so a saved size isn't dropped.
+     */
+    private void fillCameraSizes(String wanted) {
+        List<String> items = new ArrayList<>();
+        items.add(AUTOMATIC);
+        List<String> sizes = caps.cameraSizes(Objects.requireNonNullElse(cameraFacing.getValue(), Optional.empty()));
+        if (caps.cameras().isEmpty()) {
+            if (!AUTOMATIC.equals(wanted)) {
+                items.add(wanted);
+            }
+        } else {
+            items.addAll(sizes);
+        }
+        cameraSize.getItems().setAll(items);
+        cameraSize.setValue(items.contains(wanted) ? wanted : AUTOMATIC);
+    }
+
+    private String currentCameraSize() {
+        return Objects.requireNonNullElse(cameraSize.getValue(), AUTOMATIC);
     }
 
     /** Camera only when the device's Android version allows it; otherwise back to Display. */

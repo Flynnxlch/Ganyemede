@@ -1,6 +1,8 @@
 package com.flynnxchh.scrcpygui.ui;
 
 import atlantafx.base.theme.Styles;
+import com.flynnxchh.scrcpygui.adb.AdbException;
+import com.flynnxchh.scrcpygui.adb.AdbKeyEvent;
 import com.flynnxchh.scrcpygui.adb.AdbService;
 import com.flynnxchh.scrcpygui.adb.Device;
 import com.flynnxchh.scrcpygui.adb.DeviceState;
@@ -13,18 +15,32 @@ import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpySession;
 import com.flynnxchh.scrcpygui.settings.AppConfig;
 import com.flynnxchh.scrcpygui.settings.SettingsStore;
+import com.flynnxchh.scrcpygui.util.MediaFileNames;
 import com.flynnxchh.scrcpygui.util.ToolValidator;
+import java.awt.Desktop;
+import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.util.function.Consumer;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
+import javafx.scene.control.Hyperlink;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
@@ -36,6 +52,7 @@ import javafx.scene.input.ClipboardContent;
 import javafx.geometry.Bounds;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
+import javafx.stage.DirectoryChooser;
 import javafx.stage.Popup;
 import org.kordamp.ikonli.javafx.FontIcon;
 
@@ -74,6 +91,28 @@ public class MainController {
     @FXML private ScrollPane mainPage;
     @FXML private VBox mainContent;
     @FXML private HBox rightPane;
+    @FXML private Label recordingBadge;
+    @FXML private ToggleButton recordToggle;
+    @FXML private Tooltip recordTip;
+    @FXML private HBox quickActions;
+    @FXML private Button keyBack;
+    @FXML private Button keyHome;
+    @FXML private Button keyRecents;
+    @FXML private Button keyVolumeDown;
+    @FXML private Button keyVolumeUp;
+    @FXML private Button keyWake;
+    @FXML private Button keyPower;
+    @FXML private Button screenshotButton;
+    @FXML private HBox shotRow;
+    @FXML private Label shotLabel;
+    @FXML private Hyperlink openShotFolder;
+    @FXML private VBox foldersBox;
+    @FXML private Label recordDirLabel;
+    @FXML private Button changeRecordDir;
+    @FXML private Button openRecordDir;
+    @FXML private Label screenshotDirLabel;
+    @FXML private Button changeScreenshotDir;
+    @FXML private Button openScreenshotDir;
 
     private DevicePanelController devicePanel;
     private SessionPanelController session;
@@ -81,6 +120,12 @@ public class MainController {
     private Runnable addDevice; // Wi-Fi dialog; null while the tools aren't valid
     private final DeviceMenu deviceMenu = new DeviceMenu();
     private SettingsStore store; // set by init()
+    private AppConfig config; // set by init()
+    private AdbService adb; // null while the tools aren't valid
+    /** Serials whose next Start records (the Record toggle); not saved, a recording is a per-session choice. */
+    private final Set<String> recordArmed = new HashSet<>();
+    private final Timeline recordingClock = new Timeline(
+            new KeyFrame(javafx.util.Duration.seconds(1), e -> showRecordingTime()));
     private CapabilitiesService capabilities; // null while the tools aren't valid
     private String loadedSerial; // whose settings the panel shows; Apply saves to this serial only
     private SettingsStore.Saved applied = SettingsStore.Saved.DEFAULTS; // what's saved for loadedSerial
@@ -100,8 +145,33 @@ public class MainController {
         devicePanel.selected().addListener((obs, old, now) -> refreshSession());
         startButton.setOnAction(e -> start());
         stopButton.setOnAction(e -> stop());
+        recordingClock.setCycleCount(Animation.INDEFINITE);
+        recordToggle.setOnAction(e -> {
+            Device d = devicePanel.selected().get();
+            if (d != null) {
+                if (recordToggle.isSelected()) {
+                    recordArmed.add(d.serial());
+                } else {
+                    recordArmed.remove(d.serial());
+                }
+            }
+            refreshSession();
+        });
+        Map.of(keyBack, AdbKeyEvent.BACK, keyHome, AdbKeyEvent.HOME, keyRecents, AdbKeyEvent.RECENTS,
+                keyVolumeDown, AdbKeyEvent.VOLUME_DOWN, keyVolumeUp, AdbKeyEvent.VOLUME_UP,
+                keyWake, AdbKeyEvent.WAKE, keyPower, AdbKeyEvent.POWER)
+                .forEach((button, key) -> button.setOnAction(e -> sendKey(key)));
+        screenshotButton.setOnAction(e -> takeScreenshot());
+        openShotFolder.setOnAction(e -> openFolder(config.effectiveScreenshotDir()));
+        changeRecordDir.setOnAction(e -> chooseFolder("Recordings folder", config.effectiveRecordDir(),
+                config::recordDir));
+        changeScreenshotDir.setOnAction(e -> chooseFolder("Screenshots folder", config.effectiveScreenshotDir(),
+                config::screenshotDir));
+        openRecordDir.setOnAction(e -> openFolder(config.effectiveRecordDir()));
+        openScreenshotDir.setOnAction(e -> openFolder(config.effectiveScreenshotDir()));
         mainContent.getChildren().add(settingsController.streamPane());
         settingsPane.setContent(settingsController.windowPane());
+        settingsController.windowPane().getChildren().add(foldersBox);
         settingsController.setOnApply(this::apply);
         settingsController.setOnEdited(this::refreshSession); // a preset-only change must update Apply too
         settingsController.optionsProperty().addListener((o, a, b) -> refreshSession());
@@ -146,14 +216,17 @@ public class MainController {
         refreshSession();
     }
 
-    public void init(Runnable onToolPaths, Runnable onToggleTheme, SettingsStore settingsStore) {
+    public void init(Runnable onToolPaths, Runnable onToggleTheme, SettingsStore settingsStore, AppConfig appConfig) {
         store = settingsStore;
+        config = appConfig;
+        showFolders();
         toolPathsButton.setOnAction(e -> onToolPaths.run());
         themeButton.setOnAction(e -> onToggleTheme.run());
     }
 
     /** Enables Refresh and "Add device" once the tools are valid. Call on the FX thread. */
     public void attachAdb(AdbService adb, DeviceWatcher watcher, AppConfig config) {
+        this.adb = adb;
         refreshButton.setOnAction(e -> {
             logPanel.info("Refreshing devices…");
             watcher.refreshNow();
@@ -161,12 +234,14 @@ public class MainController {
         addDevice = () -> new WifiDialog(adb, config, logPanel, watcher::refreshNow)
                 .show(devicesButton.getScene().getWindow(), devicePanel.devices());
         refreshButton.setDisable(false);
+        refreshSession();
     }
 
     /** Tools are not usable: disable adb and scrcpy actions and empty the list. Call on the FX thread. */
     public void detachAdb() {
         refreshButton.setDisable(true);
         addDevice = null;
+        adb = null;
         launcher = null;
         capabilities = null;
         devicePanel.setDevices(List.of());
@@ -242,6 +317,19 @@ public class MainController {
         stopButton.setDisable(launcher == null || d == null || !st.state().active());
         settingsController.setApplyState(hasUnappliedChanges(), loadedSerial != null);
         settingsController.setRefreshCapabilitiesEnabled(ready && capabilities != null);
+        boolean canAdb = adb != null && d != null && d.state() == DeviceState.DEVICE;
+        quickActions.setDisable(!canAdb);
+        // Option A: recording is chosen per launch, so it can't change while scrcpy runs.
+        boolean active = st.state().active();
+        recordToggle.setDisable(d == null || active);
+        recordToggle.setSelected(d != null && recordArmed.contains(d.serial()));
+        recordTip.setText(active ? "Stop mirroring to turn recording on or off"
+                : "Record to a file when you press Start");
+        settingsController.setRecordArmed(recordToggle.isSelected());
+        if (d != null && shotRow.getUserData() != null && !d.serial().equals(shotRow.getUserData())) {
+            showShotRow(null, null); // the last screenshot belongs to another device
+        }
+        showRecordingTime();
         boolean preview = launcher != null && d != null;
         commandPreview.setText(preview ? ScrcpyCommandBuilder.preview(launcher.command(d, options(d))) : "");
         copyCommandButton.setDisable(!preview);
@@ -249,7 +337,125 @@ public class MainController {
 
     /** The panel's options, minus what the device's Android version can't do (§10). */
     private ScrcpyOptions options(Device d) {
-        return DeviceCapabilities.gate(settingsController.optionsProperty().get(), d.sdkInt());
+        ScrcpyOptions o = DeviceCapabilities.gate(settingsController.optionsProperty().get(), d.sdkInt());
+        if (!recordArmed.contains(d.serial())) {
+            return o;
+        }
+        // A fresh timestamp each time: called when Start/Apply is pressed, so recordings never overwrite.
+        Path file = config.effectiveRecordDir().resolve(MediaFileNames.name(d.model(), d.serial(),
+                LocalDateTime.now(), o.recordFormat().flag()));
+        return o.toBuilder().record(file, o.recordFormat(), o.recordWithoutWindow()).build();
+    }
+
+    /** The recording badge for the selected device; the clock only ticks while there is something to show. */
+    private void showRecordingTime() {
+        Device d = devicePanel.selected().get();
+        ScrcpyLauncher l = launcher;
+        var rec = d == null || l == null ? java.util.Optional.<ScrcpySession.Recording>empty()
+                : l.recording(d.serial());
+        recordingBadge.setVisible(rec.isPresent());
+        recordingBadge.setManaged(rec.isPresent());
+        if (rec.isEmpty()) {
+            recordingClock.stop();
+            return;
+        }
+        String time = SessionPanelController.elapsed(java.time.Duration.between(rec.get().since(), Instant.now()));
+        recordingBadge.setText("Recording " + time);
+        recordingBadge.setAccessibleText("Recording, " + time + " elapsed, to " + rec.get().file());
+        if (recordingClock.getStatus() != Animation.Status.RUNNING) {
+            recordingClock.play();
+        }
+    }
+
+    /** Stops the recording clock; called when the window closes. */
+    public void stopTimers() {
+        recordingClock.stop();
+    }
+
+    private void sendKey(AdbKeyEvent key) {
+        Device d = devicePanel.selected().get();
+        AdbService a = adb;
+        if (d == null || a == null) {
+            return;
+        }
+        Thread.ofVirtual().start(() -> {
+            try {
+                a.sendKeyEvent(d.serial(), key);
+            } catch (AdbException e) {
+                logPanel.error("[" + d.serial() + "] " + e.getMessage());
+            }
+        });
+    }
+
+    private void takeScreenshot() {
+        Device d = devicePanel.selected().get();
+        AdbService a = adb;
+        if (d == null || a == null) {
+            return;
+        }
+        Path dir = config.effectiveScreenshotDir();
+        screenshotButton.setDisable(true); // one at a time; a PNG can take a few seconds
+        Thread.ofVirtual().start(() -> {
+            try {
+                Path file = a.captureScreenshot(d, dir);
+                logPanel.ok("[" + d.serial() + "] Screenshot saved: " + file);
+                Platform.runLater(() -> showShotRow(d.serial(), "Saved " + file.getFileName()));
+            } catch (AdbException e) {
+                logPanel.error("[" + d.serial() + "] " + e.getMessage());
+            } finally {
+                Platform.runLater(() -> screenshotButton.setDisable(false));
+            }
+        });
+    }
+
+    /** @param serial whose screenshot it is, or null to hide the row */
+    private void showShotRow(String serial, String text) {
+        shotRow.setUserData(serial);
+        shotRow.setVisible(serial != null);
+        shotRow.setManaged(serial != null);
+        shotLabel.setText(text == null ? "" : text);
+    }
+
+    private void chooseFolder(String title, Path current, Consumer<Path> set) {
+        DirectoryChooser chooser = new DirectoryChooser();
+        chooser.setTitle(title);
+        if (Files.isDirectory(current)) {
+            chooser.setInitialDirectory(current.toFile());
+        }
+        var chosen = chooser.showDialog(foldersBox.getScene().getWindow());
+        if (chosen == null) {
+            return;
+        }
+        set.accept(chosen.toPath());
+        try {
+            config.save();
+            logPanel.ok(title + " set to " + chosen + ".");
+        } catch (UncheckedIOException e) {
+            logPanel.warn(title + " changed but could not be saved: " + e.getMessage());
+        }
+        showFolders();
+        refreshSession(); // the record path in the preview
+    }
+
+    private void showFolders() {
+        recordDirLabel.setText(config.effectiveRecordDir().toString());
+        screenshotDirLabel.setText(config.effectiveScreenshotDir().toString());
+    }
+
+    /** Creates the folder if needed and opens it in Explorer, off the FX thread (Desktop calls can block). */
+    private void openFolder(Path dir) {
+        Thread.ofVirtual().start(() -> {
+            try {
+                Files.createDirectories(dir);
+                if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
+                    logPanel.warn("Opening folders isn't supported here. The folder is " + dir);
+                    return;
+                }
+                Desktop.getDesktop().open(dir.toFile());
+            } catch (IOException | RuntimeException e) {
+                logPanel.error("Could not open " + dir + ": " + e.getMessage());
+            }
+        });
     }
 
     /**

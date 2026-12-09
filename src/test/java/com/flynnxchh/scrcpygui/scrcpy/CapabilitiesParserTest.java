@@ -62,4 +62,20 @@ class CapabilitiesParserTest {
         assertTrue(CapabilitiesService.parseCameras(junk).isEmpty());
         assertTrue(CapabilitiesService.parseCameraSizes(junk).isEmpty());
     }
+
+    @Test
+    void cameraSizes_filteredByFacing_distinct() throws IOException {
+        DeviceCapabilities c = new DeviceCapabilities(java.util.List.of(), java.util.List.of(),
+                CapabilitiesService.parseCameras(sample("scrcpy-list-cameras.txt")),
+                CapabilitiesService.parseCameraSizes(sample("scrcpy-list-camera-sizes.txt")));
+        var back = java.util.Optional.of(ScrcpyOptions.CameraFacing.BACK);
+        var front = java.util.Optional.of(ScrcpyOptions.CameraFacing.FRONT);
+        var external = java.util.Optional.of(ScrcpyOptions.CameraFacing.EXTERNAL);
+
+        assertEquals(java.util.List.of("4032x3024", "3840x2160", "1920x1080", "1280x720"), c.cameraSizes(back));
+        assertEquals(java.util.List.of("3264x2448", "1920x1080", "640x480"), c.cameraSizes(front));
+        assertEquals(java.util.List.of(), c.cameraSizes(external));
+        assertEquals(java.util.List.of("4032x3024", "3840x2160", "1920x1080", "1280x720", "3264x2448", "640x480"),
+                c.cameraSizes(java.util.Optional.empty()));
+    }
 }

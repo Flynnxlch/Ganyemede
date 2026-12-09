@@ -52,6 +52,11 @@
     -fx-background-color: -color-danger-muted;
 }
 
+/* The recording dot: red, readable on the muted badge in both themes. */
+.status-badge.badge-danger .ikonli-font-icon {
+    -fx-icon-color: -color-danger-fg;
+}
+
 .status-badge.badge-neutral {
     -fx-background-color: -color-neutral-muted;
 }

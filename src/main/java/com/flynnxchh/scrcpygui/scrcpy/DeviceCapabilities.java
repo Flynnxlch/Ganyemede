@@ -1,5 +1,6 @@
 package com.flynnxchh.scrcpygui.scrcpy;
 
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.CameraFacing;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.VideoCodec;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.VideoSource;
 import java.util.List;
@@ -39,6 +40,18 @@ public record DeviceCapabilities(List<Encoder> encoders, List<Display> displays,
     /** Video encoder names for {@code codec}, in the device's order. */
     public List<String> encoderNames(VideoCodec codec) {
         return encoders.stream().filter(e -> e.codec() == codec).map(Encoder::name).toList();
+    }
+
+    /**
+     * Sizes of the cameras with that facing (all cameras when empty), device order, no duplicates. scrcpy picks the
+     * first camera with the facing, but a size valid on any of them is the best a dropdown can offer.
+     */
+    public List<String> cameraSizes(Optional<CameraFacing> facing) {
+        return cameras.stream()
+                .filter(c -> facing.isEmpty() || c.facing().equalsIgnoreCase(facing.get().flag()))
+                .flatMap(c -> cameraSizes.getOrDefault(c.id(), List.of()).stream())
+                .distinct()
+                .toList();
     }
 
     /** Unknown SDK = allowed: we'd rather let scrcpy try than block a phone we couldn't query. */

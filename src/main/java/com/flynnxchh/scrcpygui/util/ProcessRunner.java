@@ -18,6 +18,12 @@ public interface ProcessRunner {
     ProcessResult run(List<String> command, Path workingDir, Map<String, String> env, Duration timeout);
 
     /**
+     * Like {@link #run}, but stdout is returned as raw bytes, never decoded as text, so binary output survives.
+     * stderr is still text (UTF-8).
+     */
+    BinaryProcessResult runBinary(List<String> command, Path workingDir, Map<String, String> env, Duration timeout);
+
+    /**
      * Starts a long-running {@code command} (scrcpy) and returns at once. stdin is closed and stderr is merged
      * into {@link RunningProcess#output()}.
      *

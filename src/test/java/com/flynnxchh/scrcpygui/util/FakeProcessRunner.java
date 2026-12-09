@@ -33,6 +33,10 @@ public class FakeProcessRunner implements ProcessRunner {
     /** Handed out by {@link #start} in order; an {@link IOException} entry is thrown instead. */
     private final Deque<Object> toStart = new ArrayDeque<>();
     private final List<Rule> rules = new ArrayList<>();
+    private final List<BinaryRule> binaryRules = new ArrayList<>();
+
+    private record BinaryRule(Predicate<List<String>> matches, BinaryProcessResult result) {
+    }
 
     /** Any call to the executable named {@code exeName} (e.g. "adb.exe"). */
     public FakeProcessRunner on(String exeName, ProcessResult result) {
@@ -66,6 +70,26 @@ public class FakeProcessRunner implements ProcessRunner {
             }
         }
         return new ProcessResult(-1, "", "not stubbed: " + command, false);
+    }
+
+    /** {@link #runBinary} calls whose arguments (everything after the executable) satisfy {@code args}. */
+    public FakeProcessRunner whenBinary(Predicate<List<String>> args, BinaryProcessResult result) {
+        binaryRules.add(new BinaryRule(cmd -> args.test(cmd.subList(1, cmd.size())), result));
+        return this;
+    }
+
+    /** Recorded in {@link #calls} and {@link #envs} like {@link #run}. */
+    @Override
+    public synchronized BinaryProcessResult runBinary(List<String> command, Path workingDir,
+                                                      Map<String, String> env, Duration timeout) {
+        calls.add(new Call(List.copyOf(command), workingDir));
+        envs.add(Map.copyOf(env));
+        for (int i = binaryRules.size() - 1; i >= 0; i--) {
+            if (binaryRules.get(i).matches().test(command)) {
+                return binaryRules.get(i).result();
+            }
+        }
+        return new BinaryProcessResult(-1, new byte[0], "not stubbed: " + command, false);
     }
 
     /** Queues the next process {@link #start} returns. */

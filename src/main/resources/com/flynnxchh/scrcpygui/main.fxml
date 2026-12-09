@@ -3,13 +3,17 @@
 <?import atlantafx.base.controls.Card?>
 <?import com.flynnxchh.scrcpygui.ui.LogPanel?>
 <?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ListView?>
 <?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.control.ToolBar?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Pane?>
@@ -37,6 +41,28 @@
                 </Button>
             </HBox>
             <Label fx:id="toolStatus" text="Checking tools…" wrapText="true" styleClass="text-muted"/>
+        </VBox>
+
+        <!-- Appended under Window / Behaviour / Recording in the right-hand panel; global, not per device. -->
+        <VBox fx:id="foldersBox" spacing="10">
+            <Label text="Folders" styleClass="section-title"/>
+            <Separator/>
+            <VBox styleClass="field">
+                <Label text="Recordings"/>
+                <Label fx:id="recordDirLabel" wrapText="true" styleClass="text-muted"/>
+                <HBox spacing="8">
+                    <Button fx:id="changeRecordDir" text="Change…" styleClass="button-outlined, small"/>
+                    <Button fx:id="openRecordDir" text="Open" styleClass="button-outlined, small"/>
+                </HBox>
+            </VBox>
+            <VBox styleClass="field">
+                <Label text="Screenshots"/>
+                <Label fx:id="screenshotDirLabel" wrapText="true" styleClass="text-muted"/>
+                <HBox spacing="8">
+                    <Button fx:id="changeScreenshotDir" text="Change…" styleClass="button-outlined, small"/>
+                    <Button fx:id="openScreenshotDir" text="Open" styleClass="button-outlined, small"/>
+                </HBox>
+            </VBox>
         </VBox>
     </fx:define>
 
@@ -97,6 +123,10 @@
                                 <FontIcon iconLiteral="mdmz-phone_android" iconSize="28"/>
                                 <Label fx:id="sessionTitle" text="No device selected" styleClass="title-3"/>
                                 <Pane HBox.hgrow="ALWAYS"/>
+                                <Label fx:id="recordingBadge" visible="false" managed="false"
+                                       styleClass="status-badge, badge-danger" accessibleText="Recording time">
+                                    <graphic><FontIcon iconLiteral="mdal-fiber_manual_record"/></graphic>
+                                </Label>
                                 <Label fx:id="sessionBadge" text="Idle" styleClass="status-badge"/>
                             </HBox>
                         </header>
@@ -110,17 +140,64 @@
                                 <Label fx:id="androidValue" text="—" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
                                 <Label fx:id="sessionHint" wrapText="true" visible="false" managed="false" styleClass="hint-banner"
                                        GridPane.columnIndex="0" GridPane.rowIndex="3" GridPane.columnSpan="2"/>
+                                <HBox fx:id="shotRow" spacing="8" alignment="CENTER_LEFT" visible="false" managed="false"
+                                      GridPane.columnIndex="0" GridPane.rowIndex="4" GridPane.columnSpan="2">
+                                    <Label fx:id="shotLabel" styleClass="text-muted"/>
+                                    <Hyperlink fx:id="openShotFolder" text="Open folder"/>
+                                </HBox>
                             </GridPane>
                         </body>
                         <footer>
-                            <HBox spacing="8">
-                                <Button fx:id="startButton" text="Start" disable="true" styleClass="accent">
-                                    <graphic><FontIcon iconLiteral="mdmz-play_arrow"/></graphic>
-                                </Button>
-                                <Button fx:id="stopButton" text="Stop" disable="true" styleClass="button-outlined">
-                                    <graphic><FontIcon iconLiteral="mdmz-stop"/></graphic>
-                                </Button>
-                            </HBox>
+                            <!-- Wraps the quick actions onto a second line on narrow windows instead of clipping. -->
+                            <FlowPane hgap="16" vgap="8">
+                                <HBox spacing="8" alignment="CENTER_LEFT">
+                                    <Button fx:id="startButton" text="Start" disable="true" styleClass="accent">
+                                        <graphic><FontIcon iconLiteral="mdmz-play_arrow"/></graphic>
+                                    </Button>
+                                    <Button fx:id="stopButton" text="Stop" disable="true" styleClass="button-outlined">
+                                        <graphic><FontIcon iconLiteral="mdmz-stop"/></graphic>
+                                    </Button>
+                                    <ToggleButton fx:id="recordToggle" text="Record" styleClass="button-outlined"
+                                                  accessibleText="Record the next session">
+                                        <graphic><FontIcon iconLiteral="mdal-fiber_manual_record"/></graphic>
+                                        <tooltip><Tooltip fx:id="recordTip" text="Record to a file when you press Start"/></tooltip>
+                                    </ToggleButton>
+                                </HBox>
+                                <HBox fx:id="quickActions" spacing="2" alignment="CENTER_LEFT">
+                                    <Button fx:id="keyBack" styleClass="button-icon, flat" accessibleText="Back">
+                                        <graphic><FontIcon iconLiteral="mdal-arrow_back"/></graphic>
+                                        <tooltip><Tooltip text="Back"/></tooltip>
+                                    </Button>
+                                    <Button fx:id="keyHome" styleClass="button-icon, flat" accessibleText="Home">
+                                        <graphic><FontIcon iconLiteral="mdal-home"/></graphic>
+                                        <tooltip><Tooltip text="Home"/></tooltip>
+                                    </Button>
+                                    <Button fx:id="keyRecents" styleClass="button-icon, flat" accessibleText="Recent apps">
+                                        <graphic><FontIcon iconLiteral="mdal-crop_square"/></graphic>
+                                        <tooltip><Tooltip text="Recent apps"/></tooltip>
+                                    </Button>
+                                    <Button fx:id="keyVolumeDown" styleClass="button-icon, flat" accessibleText="Volume down">
+                                        <graphic><FontIcon iconLiteral="mdmz-volume_down"/></graphic>
+                                        <tooltip><Tooltip text="Volume down"/></tooltip>
+                                    </Button>
+                                    <Button fx:id="keyVolumeUp" styleClass="button-icon, flat" accessibleText="Volume up">
+                                        <graphic><FontIcon iconLiteral="mdmz-volume_up"/></graphic>
+                                        <tooltip><Tooltip text="Volume up"/></tooltip>
+                                    </Button>
+                                    <Button fx:id="keyWake" styleClass="button-icon, flat" accessibleText="Wake screen">
+                                        <graphic><FontIcon iconLiteral="mdal-brightness_high"/></graphic>
+                                        <tooltip><Tooltip text="Wake screen (only turns it on)"/></tooltip>
+                                    </Button>
+                                    <Button fx:id="keyPower" styleClass="button-icon, flat" accessibleText="Power">
+                                        <graphic><FontIcon iconLiteral="mdmz-power_settings_new"/></graphic>
+                                        <tooltip><Tooltip text="Power (turns the screen on or off)"/></tooltip>
+                                    </Button>
+                                    <Button fx:id="screenshotButton" styleClass="button-icon, flat" accessibleText="Take screenshot">
+                                        <graphic><FontIcon iconLiteral="mdmz-photo_camera"/></graphic>
+                                        <tooltip><Tooltip text="Take screenshot"/></tooltip>
+                                    </Button>
+                                </HBox>
+                            </FlowPane>
                         </footer>
                     </Card>
                     <!-- MainController adds the Presets / Video / Audio block here. -->

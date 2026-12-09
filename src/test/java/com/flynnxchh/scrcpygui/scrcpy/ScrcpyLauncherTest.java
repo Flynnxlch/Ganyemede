@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.flynnxchh.scrcpygui.adb.Device;
 import com.flynnxchh.scrcpygui.adb.DeviceState;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpySession.State;
+import com.flynnxchh.scrcpygui.util.BinaryProcessResult;
 import com.flynnxchh.scrcpygui.util.FakeProcess;
 import com.flynnxchh.scrcpygui.util.FakeProcessRunner;
 import com.flynnxchh.scrcpygui.util.LogSink;
@@ -15,6 +16,7 @@ import com.flynnxchh.scrcpygui.util.ProcessRunner;
 import com.flynnxchh.scrcpygui.util.RunningProcess;
 import com.flynnxchh.scrcpygui.util.ToolPaths;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -23,6 +25,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /** No real processes and no JavaFX: a fake runner, zero "running" delay and a short stop timeout. */
 class ScrcpyLauncherTest {
@@ -231,6 +234,10 @@ class ScrcpyLauncherTest {
                 throw new UnsupportedOperationException();
             }
 
+            public BinaryProcessResult runBinary(List<String> c, Path d, Map<String, String> e, Duration t) {
+                throw new UnsupportedOperationException();
+            }
+
             public RunningProcess start(List<String> c, Path d, Map<String, String> e) {
                 self.get().stop("SERIAL_A"); // Stop clicked while scrcpy.exe is still being created
                 return p;
@@ -259,5 +266,52 @@ class ScrcpyLauncherTest {
         assertEquals(State.IDLE, launcher.status("nope").state());
         launcher.stop("nope"); // no-op
         launcher.stopAll();
+    }
+
+    @TempDir Path tmp;
+
+    @Test
+    void recording_createsFolder_tracksStart_andLogsSavedFile() throws Exception {
+        Path file = tmp.resolve("Videos/ScrcpyGUI/Pixel_7_20261209_070503.mp4");
+        FakeProcess p = new FakeProcess("");
+        fake.nextStart(p);
+        ScrcpyOptions o = ScrcpyOptions.defaults().toBuilder()
+                .record(file, ScrcpyOptions.RecordFormat.MP4, false).build();
+
+        launcher.start(A, o);
+
+        assertTrue(Files.isDirectory(file.getParent()), "folder exists before scrcpy runs");
+        assertTrue(fake.started.get(0).command().contains("--record=" + file));
+        await("SERIAL_A", State.RUNNING);
+        assertEquals(file, launcher.recording("SERIAL_A").orElseThrow().file());
+        assertTrue(launcher.recording("SERIAL_B").isEmpty());
+
+        Files.write(file, new byte[] {1, 2, 3}); // what scrcpy would have written
+        p.exit(0);
+        await("SERIAL_A", State.STOPPED);
+        assertTrue(launcher.recording("SERIAL_A").isEmpty(), "no timer once stopped");
+        assertTrue(log.lines.contains("OK [SERIAL_A] Saved recording: " + file), log.lines::toString);
+    }
+
+    @Test
+    void recording_emptyFile_warns() throws Exception {
+        Path file = tmp.resolve("x.mkv");
+        FakeProcess p = new FakeProcess("");
+        fake.nextStart(p);
+        launcher.start(A, ScrcpyOptions.defaults().toBuilder()
+                .record(file, ScrcpyOptions.RecordFormat.MKV, true).build());
+        await("SERIAL_A", State.RUNNING);
+        p.exit(1);
+        await("SERIAL_A", State.ERROR);
+        assertTrue(log.lines.stream().anyMatch(l -> l.startsWith("WARN [SERIAL_A] No recording was saved")),
+                log.lines::toString);
+    }
+
+    @Test
+    void noRecording_noRecordingInfo() throws Exception {
+        fake.nextStart(new FakeProcess(""));
+        launcher.start(A, ScrcpyOptions.defaults());
+        await("SERIAL_A", State.RUNNING);
+        assertTrue(launcher.recording("SERIAL_A").isEmpty());
     }
 }

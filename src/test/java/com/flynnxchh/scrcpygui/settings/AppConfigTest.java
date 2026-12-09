@@ -91,4 +91,19 @@ class AppConfigTest {
         c.adbOverride(Path.of("C:/Other/adb.exe"));
         assertEquals(Path.of("C:/Other/adb.exe"), c.effectiveAdb(resolved));
     }
+
+    @Test
+    void mediaFolders_defaultUnderUserHome_untilChosen() {
+        AppConfig c = new AppConfig(tmp);
+        Path home = Path.of(System.getProperty("user.home"));
+        assertEquals(home.resolve("Videos").resolve("ScrcpyGUI"), c.effectiveRecordDir());
+        assertEquals(home.resolve("Pictures").resolve("ScrcpyGUI"), c.effectiveScreenshotDir());
+
+        c.recordDir(tmp.resolve("my videos"));
+        c.screenshotDir(tmp.resolve("my shots"));
+        c.save();
+        AppConfig back = new AppConfig(tmp).load();
+        assertEquals(tmp.resolve("my videos"), back.effectiveRecordDir());
+        assertEquals(tmp.resolve("my shots"), back.effectiveScreenshotDir());
+    }
 }
