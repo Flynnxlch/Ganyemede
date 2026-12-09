@@ -207,7 +207,7 @@
             <ComboBox fx:id="recordFormat" maxWidth="Infinity" accessibleText="Recording format"/>
         </VBox>
         <CheckBox fx:id="recordWithoutWindow" text="Record without window">
-            <tooltip><Tooltip text="Records in the background: no mirror window and no sound on the PC"/></tooltip>
+            <tooltip><Tooltip text="Records in the background: no mirror window and no sound on the PC. Use MKV: with no window, Stop has to end scrcpy by force, and an MP4 cut off that way may not play."/></tooltip>
         </CheckBox>
         <Label fx:id="recordHint" text="Turn on Record in the device card to use these." wrapText="true"
                styleClass="field-hint"/>

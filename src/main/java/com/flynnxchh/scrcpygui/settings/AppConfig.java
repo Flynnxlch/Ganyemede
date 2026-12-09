@@ -100,12 +100,20 @@ public final class AppConfig {
 
     /** Where recordings go: the chosen folder, else {@code ~\Videos\ScrcpyGUI}. */
     public Path effectiveRecordDir() {
-        return recordDir.orElse(Path.of(System.getProperty("user.home"), "Videos", "ScrcpyGUI"));
+        return recordDir.orElse(defaultRecordDir());
+    }
+
+    public static Path defaultRecordDir() {
+        return Path.of(System.getProperty("user.home"), "Videos", "ScrcpyGUI");
     }
 
     /** Where screenshots go: the chosen folder, else {@code ~\Pictures\ScrcpyGUI}. */
     public Path effectiveScreenshotDir() {
-        return screenshotDir.orElse(Path.of(System.getProperty("user.home"), "Pictures", "ScrcpyGUI"));
+        return screenshotDir.orElse(defaultScreenshotDir());
+    }
+
+    public static Path defaultScreenshotDir() {
+        return Path.of(System.getProperty("user.home"), "Pictures", "ScrcpyGUI");
     }
 
     private static Optional<Path> path(Properties p, String key) {

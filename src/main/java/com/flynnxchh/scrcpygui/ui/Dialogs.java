@@ -31,7 +31,7 @@ import javafx.stage.Window;
 import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.material2.Material2AL;
 
-/** The Tool paths dialog and the missing-tool error dialog. Call on the FX thread. */
+/** The Tool paths and Save folders dialogs and the missing-tool error dialog. Call on the FX thread. */
 public final class Dialogs {
 
     private final Window owner;
@@ -143,6 +143,108 @@ public final class Dialogs {
             }
             onSaved.run();
         }
+    }
+
+    /**
+     * Where recordings and screenshots go (global, in config.properties). A blank field means the default folder.
+     *
+     * @param onSaved runs after a change was saved (the command preview shows the record path)
+     */
+    public void showSaveFolders(Runnable onSaved) {
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.initOwner(owner);
+        dialog.setTitle("Save folders");
+        dialog.setHeaderText("Where recordings and screenshots are saved");
+
+        TextField recordings = folderField(config.recordDir(), AppConfig.defaultRecordDir());
+        TextField screenshots = folderField(config.screenshotDir(), AppConfig.defaultScreenshotDir());
+        ButtonType save = new ButtonType("Save", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().setAll(save, ButtonType.CANCEL);
+        Label invalid = new Label("That isn't a valid folder path.");
+        invalid.getStyleClass().add("danger");
+        Runnable check = () -> {
+            boolean bad = !validFolderText(recordings.getText()) || !validFolderText(screenshots.getText());
+            invalid.setVisible(bad);
+            dialog.getDialogPane().lookupButton(save).setDisable(bad);
+        };
+        recordings.textProperty().addListener((o, a, b) -> check.run());
+        screenshots.textProperty().addListener((o, a, b) -> check.run());
+        check.run();
+
+        dialog.getDialogPane().setContent(new VBox(12,
+                folderRow("Recordings", recordings, AppConfig.defaultRecordDir(), dialog),
+                folderRow("Screenshots", screenshots, AppConfig.defaultScreenshotDir(), dialog), invalid,
+                muted("Leave a field empty to use the default folder.")));
+        dialog.getDialogPane().setPrefWidth(620);
+
+        if (dialog.showAndWait().filter(b -> b == save).isEmpty()) {
+            return;
+        }
+        config.recordDir(parse(recordings.getText()).orElse(null));
+        config.screenshotDir(parse(screenshots.getText()).orElse(null));
+        try {
+            config.save();
+            log.ok("Save folders: recordings in " + config.effectiveRecordDir() + ", screenshots in "
+                    + config.effectiveScreenshotDir() + ".");
+        } catch (UncheckedIOException ex) {
+            log.error("Could not save settings: " + ex.getMessage());
+        }
+        onSaved.run();
+    }
+
+    private TextField folderField(Optional<Path> chosen, Path defaultDir) {
+        TextField f = new TextField(chosen.map(Path::toString).orElse(""));
+        f.setPromptText("Default: " + defaultDir);
+        HBox.setHgrow(f, Priority.ALWAYS);
+        return f;
+    }
+
+    private VBox folderRow(String title, TextField field, Path defaultDir, Dialog<?> dialog) {
+        Button browse = new Button("Browse…", new FontIcon(Material2AL.FOLDER_OPEN));
+        browse.setAccessibleText("Browse for the " + title.toLowerCase() + " folder");
+        browse.setOnAction(e -> {
+            DirectoryChooser chooser = new DirectoryChooser();
+            chooser.setTitle(title + " folder");
+            parse(field.getText()).filter(Files::isDirectory).map(Path::toFile).ifPresent(chooser::setInitialDirectory);
+            File picked = chooser.showDialog(dialog.getDialogPane().getScene().getWindow());
+            if (picked != null) {
+                field.setText(picked.getAbsolutePath());
+            }
+        });
+        Button open = new Button("Open");
+        open.setAccessibleText("Open the " + title.toLowerCase() + " folder");
+        open.setOnAction(e -> openFolder(parse(field.getText()).orElse(defaultDir), log));
+        Label label = new Label(title);
+        label.setLabelFor(field);
+        field.setAccessibleText(title + " folder");
+        return new VBox(4, label, new HBox(8, field, browse, open));
+    }
+
+    private static Label muted(String text) {
+        Label l = new Label(text);
+        l.getStyleClass().add("text-muted");
+        l.setWrapText(true);
+        return l;
+    }
+
+    private static boolean validFolderText(String text) {
+        return text == null || text.isBlank() || parse(text).isPresent();
+    }
+
+    /** Creates the folder if needed and opens it in Explorer, off the FX thread (Desktop calls can block). */
+    static void openFolder(Path dir, LogPanel log) {
+        Thread.ofVirtual().start(() -> {
+            try {
+                Files.createDirectories(dir);
+                if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
+                    log.warn("Opening folders isn't supported here. The folder is " + dir);
+                    return;
+                }
+                Desktop.getDesktop().open(dir.toFile());
+            } catch (Exception e) {
+                log.error("Could not open " + dir + ": " + e.getMessage());
+            }
+        });
     }
 
     /** A typed folder is checked on its own (no fallback, so a wrong folder is reported); blank = default search. */

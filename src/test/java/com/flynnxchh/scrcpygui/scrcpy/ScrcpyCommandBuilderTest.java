@@ -40,6 +40,11 @@ class ScrcpyCommandBuilderTest {
     }
 
     @Test
+    void defaults_recordMkv_becauseItSurvivesAForcedStop() {
+        assertEquals(ScrcpyOptions.RecordFormat.MKV, ScrcpyOptions.defaults().recordFormat());
+    }
+
+    @Test
     void defaults_sendOnlyExeSerialAndTitle() {
         assertEquals(BASE, ScrcpyCommandBuilder.build(EXE, PHONE, ScrcpyOptions.defaults()));
     }

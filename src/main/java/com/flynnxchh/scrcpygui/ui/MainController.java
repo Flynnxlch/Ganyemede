@@ -17,14 +17,11 @@ import com.flynnxchh.scrcpygui.settings.AppConfig;
 import com.flynnxchh.scrcpygui.settings.SettingsStore;
 import com.flynnxchh.scrcpygui.util.MediaFileNames;
 import com.flynnxchh.scrcpygui.util.ToolValidator;
-import java.awt.Desktop;
-import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.util.function.Consumer;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -44,6 +41,8 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.Tooltip;
@@ -52,7 +51,6 @@ import javafx.scene.input.ClipboardContent;
 import javafx.geometry.Bounds;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
-import javafx.stage.DirectoryChooser;
 import javafx.stage.Popup;
 import org.kordamp.ikonli.javafx.FontIcon;
 
@@ -63,7 +61,9 @@ public class MainController {
     @FXML private Button devicesButton;
     @FXML private Button hideDevicesButton;
     @FXML private VBox devicePane;
-    @FXML private Button toolPathsButton;
+    @FXML private MenuButton settingsMenu;
+    @FXML private MenuItem toolPathsItem;
+    @FXML private MenuItem saveFoldersItem;
     @FXML private Button themeButton;
     @FXML private ListView<Device> deviceList;
     @FXML private Label sessionTitle;
@@ -106,13 +106,6 @@ public class MainController {
     @FXML private HBox shotRow;
     @FXML private Label shotLabel;
     @FXML private Hyperlink openShotFolder;
-    @FXML private VBox foldersBox;
-    @FXML private Label recordDirLabel;
-    @FXML private Button changeRecordDir;
-    @FXML private Button openRecordDir;
-    @FXML private Label screenshotDirLabel;
-    @FXML private Button changeScreenshotDir;
-    @FXML private Button openScreenshotDir;
 
     private DevicePanelController devicePanel;
     private SessionPanelController session;
@@ -162,16 +155,9 @@ public class MainController {
                 keyWake, AdbKeyEvent.WAKE, keyPower, AdbKeyEvent.POWER)
                 .forEach((button, key) -> button.setOnAction(e -> sendKey(key)));
         screenshotButton.setOnAction(e -> takeScreenshot());
-        openShotFolder.setOnAction(e -> openFolder(config.effectiveScreenshotDir()));
-        changeRecordDir.setOnAction(e -> chooseFolder("Recordings folder", config.effectiveRecordDir(),
-                config::recordDir));
-        changeScreenshotDir.setOnAction(e -> chooseFolder("Screenshots folder", config.effectiveScreenshotDir(),
-                config::screenshotDir));
-        openRecordDir.setOnAction(e -> openFolder(config.effectiveRecordDir()));
-        openScreenshotDir.setOnAction(e -> openFolder(config.effectiveScreenshotDir()));
+        openShotFolder.setOnAction(e -> Dialogs.openFolder(config.effectiveScreenshotDir(), logPanel));
         mainContent.getChildren().add(settingsController.streamPane());
         settingsPane.setContent(settingsController.windowPane());
-        settingsController.windowPane().getChildren().add(foldersBox);
         settingsController.setOnApply(this::apply);
         settingsController.setOnEdited(this::refreshSession); // a preset-only change must update Apply too
         settingsController.optionsProperty().addListener((o, a, b) -> refreshSession());
@@ -216,11 +202,12 @@ public class MainController {
         refreshSession();
     }
 
-    public void init(Runnable onToolPaths, Runnable onToggleTheme, SettingsStore settingsStore, AppConfig appConfig) {
+    public void init(Runnable onToolPaths, Runnable onSaveFolders, Runnable onToggleTheme,
+                     SettingsStore settingsStore, AppConfig appConfig) {
         store = settingsStore;
         config = appConfig;
-        showFolders();
-        toolPathsButton.setOnAction(e -> onToolPaths.run());
+        toolPathsItem.setOnAction(e -> onToolPaths.run());
+        saveFoldersItem.setOnAction(e -> onSaveFolders.run());
         themeButton.setOnAction(e -> onToggleTheme.run());
     }
 
@@ -342,7 +329,7 @@ public class MainController {
             return o;
         }
         // A fresh timestamp each time: called when Start/Apply is pressed, so recordings never overwrite.
-        Path file = config.effectiveRecordDir().resolve(MediaFileNames.name(d.model(), d.serial(),
+        Path file = MediaFileNames.unique(config.effectiveRecordDir(), MediaFileNames.name(d.model(), d.serial(),
                 LocalDateTime.now(), o.recordFormat().flag()));
         return o.toBuilder().record(file, o.recordFormat(), o.recordWithoutWindow()).build();
     }
@@ -416,46 +403,9 @@ public class MainController {
         shotLabel.setText(text == null ? "" : text);
     }
 
-    private void chooseFolder(String title, Path current, Consumer<Path> set) {
-        DirectoryChooser chooser = new DirectoryChooser();
-        chooser.setTitle(title);
-        if (Files.isDirectory(current)) {
-            chooser.setInitialDirectory(current.toFile());
-        }
-        var chosen = chooser.showDialog(foldersBox.getScene().getWindow());
-        if (chosen == null) {
-            return;
-        }
-        set.accept(chosen.toPath());
-        try {
-            config.save();
-            logPanel.ok(title + " set to " + chosen + ".");
-        } catch (UncheckedIOException e) {
-            logPanel.warn(title + " changed but could not be saved: " + e.getMessage());
-        }
-        showFolders();
-        refreshSession(); // the record path in the preview
-    }
-
-    private void showFolders() {
-        recordDirLabel.setText(config.effectiveRecordDir().toString());
-        screenshotDirLabel.setText(config.effectiveScreenshotDir().toString());
-    }
-
-    /** Creates the folder if needed and opens it in Explorer, off the FX thread (Desktop calls can block). */
-    private void openFolder(Path dir) {
-        Thread.ofVirtual().start(() -> {
-            try {
-                Files.createDirectories(dir);
-                if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
-                    logPanel.warn("Opening folders isn't supported here. The folder is " + dir);
-                    return;
-                }
-                Desktop.getDesktop().open(dir.toFile());
-            } catch (IOException | RuntimeException e) {
-                logPanel.error("Could not open " + dir + ": " + e.getMessage());
-            }
-        });
+    /** The Save folders dialog changed a folder: the record path in the preview follows it. */
+    public void mediaFoldersChanged() {
+        refreshSession();
     }
 
     /**

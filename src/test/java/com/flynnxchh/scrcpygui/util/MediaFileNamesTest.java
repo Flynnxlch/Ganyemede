@@ -2,9 +2,13 @@ package com.flynnxchh.scrcpygui.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class MediaFileNamesTest {
 
@@ -32,5 +36,16 @@ class MediaFileNamesTest {
                 MediaFileNames.name(Optional.of(" ?* "), "R58N12ABCDE", T, "mp4"));
         assertEquals("adb-XYZ-abc._adb-tls-connect._tcp_20261209_070503.mp4",
                 MediaFileNames.name(Optional.empty(), "adb-XYZ-abc._adb-tls-connect._tcp", T, "mp4"));
+    }
+
+    @Test
+    void unique_addsNumberWhenTaken(@TempDir Path dir) throws IOException {
+        assertEquals(dir.resolve("a_1.png"), MediaFileNames.unique(dir, "a_1.png"));
+        Files.createFile(dir.resolve("a_1.png"));
+        assertEquals(dir.resolve("a_1_2.png"), MediaFileNames.unique(dir, "a_1.png"));
+        Files.createFile(dir.resolve("a_1_2.png"));
+        assertEquals(dir.resolve("a_1_3.png"), MediaFileNames.unique(dir, "a_1.png"));
+        assertEquals(dir.resolve("missing").resolve("x"), MediaFileNames.unique(dir.resolve("missing"), "x"),
+                "a folder that doesn't exist yet, and a name without extension");
     }
 }

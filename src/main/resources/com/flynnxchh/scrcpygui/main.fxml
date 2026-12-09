@@ -6,6 +6,8 @@
 <?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ListView?>
+<?import javafx.scene.control.MenuButton?>
+<?import javafx.scene.control.MenuItem?>
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.TextArea?>
@@ -42,28 +44,6 @@
             </HBox>
             <Label fx:id="toolStatus" text="Checking tools…" wrapText="true" styleClass="text-muted"/>
         </VBox>
-
-        <!-- Appended under Window / Behaviour / Recording in the right-hand panel; global, not per device. -->
-        <VBox fx:id="foldersBox" spacing="10">
-            <Label text="Folders" styleClass="section-title"/>
-            <Separator/>
-            <VBox styleClass="field">
-                <Label text="Recordings"/>
-                <Label fx:id="recordDirLabel" wrapText="true" styleClass="text-muted"/>
-                <HBox spacing="8">
-                    <Button fx:id="changeRecordDir" text="Change…" styleClass="button-outlined, small"/>
-                    <Button fx:id="openRecordDir" text="Open" styleClass="button-outlined, small"/>
-                </HBox>
-            </VBox>
-            <VBox styleClass="field">
-                <Label text="Screenshots"/>
-                <Label fx:id="screenshotDirLabel" wrapText="true" styleClass="text-muted"/>
-                <HBox spacing="8">
-                    <Button fx:id="changeScreenshotDir" text="Change…" styleClass="button-outlined, small"/>
-                    <Button fx:id="openScreenshotDir" text="Open" styleClass="button-outlined, small"/>
-                </HBox>
-            </VBox>
-        </VBox>
     </fx:define>
 
     <top>
@@ -85,10 +65,18 @@
                 <graphic><FontIcon fx:id="logsIcon" iconLiteral="mdal-article"/></graphic>
                 <tooltip><Tooltip fx:id="logsTip" text="Logs"/></tooltip>
             </Button>
-            <Button fx:id="toolPathsButton" styleClass="button-icon, flat" accessibleText="Tool paths">
+            <MenuButton fx:id="settingsMenu" styleClass="button-icon, flat, no-arrow" accessibleText="Settings">
                 <graphic><FontIcon iconLiteral="mdmz-settings"/></graphic>
-                <tooltip><Tooltip text="Tool paths"/></tooltip>
-            </Button>
+                <tooltip><Tooltip text="Settings"/></tooltip>
+                <items>
+                    <MenuItem fx:id="toolPathsItem" text="Tool paths…">
+                        <graphic><FontIcon iconLiteral="mdal-build"/></graphic>
+                    </MenuItem>
+                    <MenuItem fx:id="saveFoldersItem" text="Save folders…">
+                        <graphic><FontIcon iconLiteral="mdal-folder_open"/></graphic>
+                    </MenuItem>
+                </items>
+            </MenuButton>
             <Button fx:id="themeButton" styleClass="button-icon, flat" accessibleText="Switch light or dark theme">
                 <graphic><FontIcon iconLiteral="mdal-brightness_6"/></graphic>
                 <tooltip><Tooltip text="Switch light / dark theme"/></tooltip>

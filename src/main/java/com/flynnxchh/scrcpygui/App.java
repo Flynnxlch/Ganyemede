@@ -52,7 +52,7 @@ public class App extends Application {
         Parent root = loader.load();
         controller = loader.getController();
         dialogs = new Dialogs(stage, config, validator, controller.log(), this::runSelfCheck);
-        controller.init(dialogs::showToolPaths, () -> {
+        controller.init(dialogs::showToolPaths, () -> dialogs.showSaveFolders(controller::mediaFoldersChanged), () -> {
             try {
                 theme.toggle();
                 controller.log().ok("Theme switched to " + config.theme().name().toLowerCase() + " and saved.");

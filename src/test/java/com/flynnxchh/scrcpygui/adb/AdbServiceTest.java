@@ -173,6 +173,19 @@ class AdbServiceTest {
     }
 
     @Test
+    void captureScreenshot_sameSecondTwice_keepsBoth() throws IOException {
+        fake.whenBinary(SCREENCAP::equals, bin(0, PNG, false));
+
+        Path first = adb.captureScreenshot(USB, tmp, T);
+        Path second = adb.captureScreenshot(USB, tmp, T);
+
+        assertEquals(tmp.resolve("SM_A525F_20261209_070503.png"), first);
+        assertEquals(tmp.resolve("SM_A525F_20261209_070503_2.png"), second);
+        assertArrayEquals(PNG, Files.readAllBytes(first));
+        assertArrayEquals(PNG, Files.readAllBytes(second));
+    }
+
+    @Test
     void captureScreenshot_failures_throwAndLeaveNoFile() throws IOException {
         byte[] notPng = "error: closed\n".getBytes();
         List<BinaryProcessResult> bad = List.of(bin(0, notPng, false), bin(0, new byte[0], false),

@@ -14,7 +14,7 @@ public interface RunningProcess {
 
     boolean isAlive();
 
-    /** Polite termination request. */
+    /** Polite termination request (closes the window on Windows, so scrcpy can finish its recording). */
     void destroy();
 
     void destroyForcibly();

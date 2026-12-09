@@ -87,9 +87,38 @@ public final class SystemProcessRunner implements ProcessRunner {
             public InputStream output() { return p.getInputStream(); }
             public CompletableFuture<Integer> onExit() { return p.onExit().thenApply(Process::exitValue); }
             public boolean isAlive() { return p.isAlive(); }
-            public void destroy() { p.destroy(); }
+            public void destroy() {
+                if (!closeWindows(p)) {
+                    p.destroy();
+                }
+            }
             public void destroyForcibly() { p.destroyForcibly(); }
         };
+    }
+
+    private static final boolean WINDOWS = System.getProperty("os.name", "").startsWith("Windows");
+
+    /**
+     * Windows only: asks the process to close its windows ({@code taskkill} without {@code /F} sends WM_CLOSE), the
+     * same as clicking X. Java's own destroy() is TerminateProcess there, which would cut off an MP4 recording
+     * before scrcpy writes its index. False when there's no window to close (e.g. {@code --no-window}).
+     */
+    private static boolean closeWindows(Process p) {
+        if (!WINDOWS) {
+            return false; // destroy() is already SIGTERM, which scrcpy handles as a clean quit
+        }
+        try {
+            Process kill = new ProcessBuilder("taskkill", "/PID", Long.toString(p.pid()))
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start();
+            return kill.waitFor(3, TimeUnit.SECONDS) && kill.exitValue() == 0;
+        } catch (IOException e) {
+            return false;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
     }
 
     private static byte[] read(InputStream in) {

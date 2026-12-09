@@ -8,7 +8,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Arrays;
@@ -153,13 +152,15 @@ public final class AdbService {
             throw new AdbException("Take screenshot failed: the phone didn't return a PNG image"
                     + (png.length == 0 ? " (empty output)." : ". Is the screen locked by a secure app?"));
         }
-        Path file = targetDir.resolve(MediaFileNames.name(device.model(), device.serial(), time, "png"));
+        String name = MediaFileNames.name(device.model(), device.serial(), time, "png");
         Path tmp = null;
         try {
             Files.createDirectories(targetDir);
             tmp = Files.createTempFile(targetDir, ".screenshot-", ".tmp");
             Files.write(tmp, png);
-            Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            // A same-folder rename, without REPLACE_EXISTING: an existing screenshot is never overwritten.
+            Path file = MediaFileNames.unique(targetDir, name);
+            Files.move(tmp, file);
             return file;
         } catch (IOException e) {
             if (tmp != null) {

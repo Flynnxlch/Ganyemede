@@ -96,7 +96,8 @@ public record ScrcpyOptions(
         private Optional<String> cameraSize = Optional.empty();
         private int cameraFps;
         private Optional<Path> recordFile = Optional.empty();
-        private RecordFormat recordFormat = RecordFormat.MP4;
+        // MKV stays playable if scrcpy is killed mid-recording (e.g. --no-window has no window to close politely).
+        private RecordFormat recordFormat = RecordFormat.MKV;
         private boolean recordWithoutWindow;
 
         public Builder() {
