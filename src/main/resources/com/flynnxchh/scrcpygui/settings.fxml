@@ -8,6 +8,7 @@
 <?import javafx.scene.control.Separator?>
 <?import javafx.scene.control.Slider?>
 <?import javafx.scene.control.Spinner?>
+<?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
@@ -186,19 +187,22 @@
 
         <Label text="Behaviour" styleClass="section-title"/>
         <Separator/>
-        <ToggleSwitch fx:id="control" text="Control device" selected="true">
-            <tooltip><Tooltip text="Off = view only: mouse and keyboard don't reach the phone"/></tooltip>
-        </ToggleSwitch>
-        <CheckBox fx:id="stayAwake" text="Stay awake while charging">
-            <tooltip><Tooltip text="The phone doesn't go to sleep while scrcpy runs, as long as it's plugged in (USB or a charger)"/></tooltip>
-        </CheckBox>
-        <CheckBox fx:id="showTouches" text="Show touches"/>
-        <CheckBox fx:id="turnScreenOff" text="Turn screen off">
-            <tooltip><Tooltip text="The phone's screen goes dark right away; you still see and control it here"/></tooltip>
-        </CheckBox>
-        <Label text="Tip: turn on both to keep a charging phone controllable with its screen dark. If it fell asleep, use Wake in the device card."
+        <VBox fx:id="behaviourBox" spacing="8" styleClass="behaviour-box">
+            <ToggleButton fx:id="control" text="Control device" selected="true" maxWidth="Infinity">
+                <tooltip><Tooltip text="Off = view only: mouse and keyboard don't reach the phone"/></tooltip>
+            </ToggleButton>
+            <ToggleButton fx:id="stayAwake" text="Stay awake while charging" maxWidth="Infinity">
+                <tooltip><Tooltip text="The phone doesn't go to sleep while scrcpy runs, as long as it's plugged in (USB or a charger)"/></tooltip>
+            </ToggleButton>
+            <ToggleButton fx:id="showTouches" text="Show touches" maxWidth="Infinity"/>
+            <ToggleButton fx:id="turnScreenOff" text="Turn screen off" maxWidth="Infinity">
+                <tooltip><Tooltip text="The phone's screen goes dark right away; you still see and control it here"/></tooltip>
+            </ToggleButton>
+            <ToggleButton fx:id="powerOffOnClose" text="Power off on close" maxWidth="Infinity"/>
+        </VBox>
+        <Label fx:id="behaviourHint" wrapText="true" styleClass="field-hint"/>
+        <Label text="Tip: turn on Stay awake and Turn screen off to keep a charging phone controllable with its screen dark."
                wrapText="true" styleClass="field-hint"/>
-        <CheckBox fx:id="powerOffOnClose" text="Power off on close"/>
 
         <Label text="Recording" styleClass="section-title"/>
         <Separator/>

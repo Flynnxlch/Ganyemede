@@ -159,6 +159,7 @@ public class MainController {
         mainContent.getChildren().add(settingsController.streamPane());
         settingsPane.setContent(settingsController.windowPane());
         settingsController.setOnApply(this::apply);
+        settingsController.setOnBehaviour(this::applyBehaviour);
         settingsController.setOnEdited(this::refreshSession); // a preset-only change must update Apply too
         settingsController.optionsProperty().addListener((o, a, b) -> refreshSession());
         settingsController.setOnRefreshCapabilities(() -> {
@@ -313,18 +314,20 @@ public class MainController {
         recordTip.setText(active ? "Stop mirroring to turn recording on or off"
                 : "Record to a file when you press Start");
         settingsController.setRecordArmed(recordToggle.isSelected());
+        settingsController.setBehaviourLock(st.state() == ScrcpySession.State.STARTING,
+                active && recordToggle.isSelected());
         if (d != null && shotRow.getUserData() != null && !d.serial().equals(shotRow.getUserData())) {
             showShotRow(null, null); // the last screenshot belongs to another device
         }
         showRecordingTime();
         boolean preview = launcher != null && d != null;
-        commandPreview.setText(preview ? ScrcpyCommandBuilder.preview(launcher.command(d, options(d))) : "");
+        commandPreview.setText(preview ? ScrcpyCommandBuilder.preview(launcher.command(d, options(d, settingsController.optionsProperty().get()))) : "");
         copyCommandButton.setDisable(!preview);
     }
 
-    /** The panel's options, minus what the device's Android version can't do (§10). */
-    private ScrcpyOptions options(Device d) {
-        ScrcpyOptions o = DeviceCapabilities.gate(settingsController.optionsProperty().get(), d.sdkInt());
+    /** {@code wanted}, minus what the device's Android version can't do (§10), plus the record file if armed. */
+    private ScrcpyOptions options(Device d, ScrcpyOptions wanted) {
+        ScrcpyOptions o = DeviceCapabilities.gate(wanted, d.sdkInt());
         if (!recordArmed.contains(d.serial())) {
             return o;
         }
@@ -485,7 +488,10 @@ public class MainController {
         if (loadedSerial == null) {
             return false;
         }
-        SettingsStore.Saved now = shown();
+        return save(shown());
+    }
+
+    private boolean save(SettingsStore.Saved now) {
         try {
             store.save(loadedSerial, now.options(), now.preset());
             applied = now;
@@ -501,16 +507,30 @@ public class MainController {
     /** Saves the changes; a running mirror restarts with the new flags (§8), without asking: that's the point. */
     private void apply() {
         Device d = devicePanel.selected().get();
-        if (d == null || !saveSettings()) {
-            return;
+        if (d != null && saveSettings()) {
+            restartIfRunning(d);
         }
+    }
+
+    /** A Behaviour button: saves and applies only those settings; other edits keep waiting for Apply. */
+    private void applyBehaviour() {
+        Device d = devicePanel.selected().get();
+        if (d != null && save(new SettingsStore.Saved(applied.options().withBehaviourOf(shown().options()),
+                applied.preset()))) {
+            restartIfRunning(d);
+        }
+    }
+
+    /** Puts the saved settings into effect. */
+    private void restartIfRunning(Device d) {
         ScrcpyLauncher l = launcher;
         if (l == null || d.state() != DeviceState.DEVICE || !l.isRunning(d.serial())) {
             logPanel.ok("Settings saved for " + d.displayName() + ".");
             return;
         }
-        ScrcpyOptions o = options(d);
+        ScrcpyOptions o = options(d, applied.options());
         startButton.setDisable(true);
+        settingsController.setBehaviourLock(true, false); // until STARTING arrives, so a fast click can't restart twice
         logPanel.info("Applying settings to " + d.displayName() + ": restarting scrcpy.");
         Thread.ofVirtual().start(() -> l.start(d, o));
     }
@@ -535,7 +555,7 @@ public class MainController {
         if (hasUnappliedChanges()) {
             saveSettings(); // Start uses what the panel shows, so keep it (a failed save is only a warning)
         }
-        ScrcpyOptions o = options(d);
+        ScrcpyOptions o = options(d, settingsController.optionsProperty().get());
         startButton.setDisable(true); // until the STARTING status arrives, so a double click can't start twice
         Thread.ofVirtual().start(() -> l.start(d, o));
     }

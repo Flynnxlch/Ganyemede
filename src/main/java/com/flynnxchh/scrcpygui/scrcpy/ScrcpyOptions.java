@@ -61,6 +61,12 @@ public record ScrcpyOptions(
         return new Builder().build();
     }
 
+    /** These options with the Behaviour settings of {@code o}, which apply on click while other edits wait. */
+    public ScrcpyOptions withBehaviourOf(ScrcpyOptions o) {
+        return toBuilder().control(o.control).stayAwake(o.stayAwake).showTouches(o.showTouches)
+                .turnScreenOff(o.turnScreenOff).powerOffOnClose(o.powerOffOnClose).build();
+    }
+
     public Builder toBuilder() {
         return new Builder(this);
     }

@@ -31,6 +31,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Slider;
 import javafx.scene.control.Spinner;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.control.SpinnerValueFactory.IntegerSpinnerValueFactory;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
@@ -94,11 +95,13 @@ public class SettingsPanelController {
     @FXML private Button placeNextToApp;
     @FXML private Spinner<Integer> windowWidth;
     @FXML private Spinner<Integer> windowHeight;
-    @FXML private ToggleSwitch control;
-    @FXML private CheckBox stayAwake;
-    @FXML private CheckBox showTouches;
-    @FXML private CheckBox turnScreenOff;
-    @FXML private CheckBox powerOffOnClose;
+    @FXML private VBox behaviourBox;
+    @FXML private Label behaviourHint;
+    @FXML private ToggleButton control;
+    @FXML private ToggleButton stayAwake;
+    @FXML private ToggleButton showTouches;
+    @FXML private ToggleButton turnScreenOff;
+    @FXML private ToggleButton powerOffOnClose;
     @FXML private ComboBox<RecordFormat> recordFormat;
     @FXML private CheckBox recordWithoutWindow;
     @FXML private Label recordHint;
@@ -189,9 +192,7 @@ public class SettingsPanelController {
                 audioSource.valueProperty(), audioCodec.valueProperty(), audioBitRate.valueProperty(),
                 alwaysOnTop.selectedProperty(), fullscreen.selectedProperty(), borderless.selectedProperty(),
                 customPosition.selectedProperty(), windowX.valueProperty(), windowY.valueProperty(),
-                windowWidth.valueProperty(), windowHeight.valueProperty(), control.selectedProperty(),
-                stayAwake.selectedProperty(), showTouches.selectedProperty(), turnScreenOff.selectedProperty(),
-                powerOffOnClose.selectedProperty(), cameraFacing.valueProperty(), cameraSize.valueProperty(),
+                windowWidth.valueProperty(), windowHeight.valueProperty(), cameraFacing.valueProperty(), cameraSize.valueProperty(),
                 cameraFps.valueProperty(), recordFormat.valueProperty(), recordWithoutWindow.selectedProperty());
         edits.forEach(v -> v.addListener((o, a, b) -> userEdit()));
         reset.setOnAction(e -> {
@@ -227,6 +228,23 @@ public class SettingsPanelController {
     /** Window and Behaviour: shown in the right-hand panel. */
     VBox windowPane() {
         return windowPane;
+    }
+
+    /** Fires when a Behaviour button is clicked. They apply at once, so they aren't edits waiting for Apply. */
+    void setOnBehaviour(Runnable r) {
+        for (ToggleButton b : List.of(control, stayAwake, showTouches, turnScreenOff, powerOffOnClose)) {
+            b.setOnAction(e -> {
+                options.set(read());
+                r.run();
+            });
+        }
+    }
+
+    /** A click restarts a running mirror, so the buttons lock while that would do harm. */
+    void setBehaviourLock(boolean starting, boolean recording) {
+        behaviourBox.setDisable(starting || recording);
+        behaviourHint.setText(recording ? "Locked while recording: a change restarts scrcpy and would split the video."
+                : "Applied when you click. A running mirror restarts.");
     }
 
     void setOnApply(Runnable r) {

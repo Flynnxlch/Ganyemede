@@ -188,3 +188,8 @@
 .button.has-alert .ikonli-font-icon {
     -fx-icon-color: -color-danger-fg;
 }
+
+/* Behaviour buttons: gray when off; the theme paints the selected (on) state with its accent color. */
+.behaviour-box .toggle-button {
+    -color-button-bg: -color-neutral-muted;
+}

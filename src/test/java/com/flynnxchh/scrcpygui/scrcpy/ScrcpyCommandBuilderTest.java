@@ -45,6 +45,15 @@ class ScrcpyCommandBuilderTest {
     }
 
     @Test
+    void withBehaviourOf_copiesOnlyTheBehaviourSettings() {
+        ScrcpyOptions saved = new ScrcpyOptions.Builder().maxSize(1280).build();
+        ScrcpyOptions panel = new ScrcpyOptions.Builder().maxSize(720).control(false).stayAwake(true)
+                .showTouches(true).turnScreenOff(true).powerOffOnClose(true).build();
+
+        assertEquals(panel.toBuilder().maxSize(1280).build(), saved.withBehaviourOf(panel));
+    }
+
+    @Test
     void defaults_sendOnlyExeSerialAndTitle() {
         assertEquals(BASE, ScrcpyCommandBuilder.build(EXE, PHONE, ScrcpyOptions.defaults()));
     }
