@@ -5,53 +5,48 @@
 <?import javafx.scene.control.CheckBox?>
 <?import javafx.scene.control.ComboBox?>
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.Slider?>
 <?import javafx.scene.control.Spinner?>
 <?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.Pane?>
 <?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <!--
-  Settings (CLAUDE.md §10), one controller for two blocks: MainController puts streamPane (presets, video, audio)
-  on the main page and windowPane (window, behaviour) in the right-hand panel. Labels sit above controls so
-  narrow columns never clip.
+  The Settings page (CLAUDE.md §10): a fixed bar with the preset and Apply, then the cards. Labels sit above controls
+  so narrow columns never clip.
 -->
-<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" styleClass="settings-page"
       fx:controller="com.flynnxchh.scrcpygui.ui.SettingsPanelController">
 
-    <VBox fx:id="streamPane" styleClass="settings-panel" spacing="12">
-        <Label text="Presets" styleClass="section-title"/>
-        <HBox spacing="8" alignment="BOTTOM_LEFT">
-            <VBox styleClass="field" HBox.hgrow="ALWAYS">
-                <Label text="Preset" labelFor="$preset"/>
-                <ComboBox fx:id="preset" maxWidth="Infinity" accessibleText="Preset"/>
-            </VBox>
-            <Button fx:id="refreshCaps" disable="true" styleClass="button-icon, button-outlined"
-                    accessibleText="Refresh capabilities">
-                <graphic><FontIcon iconLiteral="fth-refresh-cw"/></graphic>
-                <tooltip><Tooltip text="Refresh capabilities: ask the device again for its encoders, displays and cameras"/></tooltip>
-            </Button>
-            <Button fx:id="reset" text="Reset" styleClass="button-outlined">
-                <tooltip><Tooltip text="Restore scrcpy's defaults (press Apply to keep them)"/></tooltip>
-            </Button>
-            <Button fx:id="apply" text="Apply" disable="true">
-                <graphic><FontIcon iconLiteral="fth-check"/></graphic>
-                <tooltip><Tooltip text="Save the changes; restarts the mirror if it's running"/></tooltip>
-            </Button>
-        </HBox>
-        <Label fx:id="pendingHint" text="Unsaved changes. Press Apply to keep them." visible="false" managed="false"
-               styleClass="field-hint"/>
+    <HBox styleClass="card, settings-bar">
+        <VBox HBox.hgrow="ALWAYS" minWidth="0" alignment="CENTER_LEFT">
+            <Label fx:id="deviceLabel" styleClass="row-title"/>
+            <Label fx:id="pendingHint" text="Unsaved changes. Press Apply to keep them." visible="false" managed="false"
+                   styleClass="field-hint"/>
+        </VBox>
+        <ComboBox fx:id="preset" prefWidth="200" accessibleText="Preset"/>
+        <Button fx:id="refreshCaps" disable="true" styleClass="btn-icon" accessibleText="Refresh capabilities">
+            <graphic><FontIcon iconLiteral="fth-refresh-cw"/></graphic>
+            <tooltip><Tooltip text="Refresh capabilities: ask the device again for its encoders, displays and cameras"/></tooltip>
+        </Button>
+        <Button fx:id="reset" text="Reset" styleClass="btn-outline">
+            <tooltip><Tooltip text="Restore scrcpy's defaults (press Apply to keep them)"/></tooltip>
+        </Button>
+        <Button fx:id="apply" text="Apply" disable="true" styleClass="btn-primary">
+            <tooltip><Tooltip text="Save the changes; restarts the mirror if it's running"/></tooltip>
+        </Button>
+    </HBox>
 
-        <FlowPane fx:id="streamColumns" hgap="16" vgap="16">
-            <VBox fx:id="videoCard" styleClass="settings-card" spacing="10">
-                <Label text="Video" styleClass="section-title"/>
-                <Separator/>
-                <VBox styleClass="field">
+    <ScrollPane fitToWidth="true" styleClass="edge-to-edge, clear-scroll" VBox.vgrow="ALWAYS">
+    <HBox styleClass="settings-cards">
+        <FlowPane fx:id="streamColumns" hgap="16" vgap="16" HBox.hgrow="ALWAYS">
+            <VBox fx:id="videoCard" styleClass="card" spacing="10">
+                <Label text="Video" styleClass="card-title"/>
+                        <VBox styleClass="field">
                     <Label text="Resolution" labelFor="$resolution"/>
                     <ComboBox fx:id="resolution" maxWidth="Infinity" accessibleText="Resolution"/>
                     <Label fx:id="resolutionHint" text="Camera size is set, so it decides the resolution."
@@ -118,10 +113,9 @@
                 </VBox>
             </VBox>
 
-            <VBox fx:id="audioCard" styleClass="settings-card" spacing="10">
-                <Label text="Audio" styleClass="section-title"/>
-                <Separator/>
-                <Label fx:id="audioHint" text="Audio forwarding requires Android 11 (API 30) or newer."
+            <VBox fx:id="audioCard" styleClass="card" spacing="10">
+                <Label text="Audio" styleClass="card-title"/>
+                        <Label fx:id="audioHint" text="Audio forwarding requires Android 11 (API 30) or newer."
                        wrapText="true" visible="false" managed="false" styleClass="field-hint"/>
                 <VBox fx:id="audioSection" spacing="10">
                     <ToggleSwitch fx:id="audio" text="Audio" selected="true"/>
@@ -142,11 +136,10 @@
                 </VBox>
             </VBox>
         </FlowPane>
-    </VBox>
 
-    <VBox fx:id="windowPane" styleClass="side-panel, settings-panel" spacing="10">
-        <Label text="Window" styleClass="section-title"/>
-        <Separator/>
+        <VBox styleClass="side-cards">
+        <VBox styleClass="card" spacing="10">
+        <Label text="Window" styleClass="card-title"/>
         <CheckBox fx:id="alwaysOnTop" text="Always on top"/>
         <CheckBox fx:id="fullscreen" text="Fullscreen"/>
         <CheckBox fx:id="borderless" text="Borderless"/>
@@ -162,7 +155,7 @@
             </VBox>
         </HBox>
         <HBox spacing="8" alignment="CENTER_LEFT">
-            <Button fx:id="placeNextToApp" text="Place next to app" styleClass="button-outlined, small"
+            <Button fx:id="placeNextToApp" text="Place next to app" styleClass="btn-outline"
                     HBox.hgrow="ALWAYS" maxWidth="Infinity">
                 <tooltip><Tooltip text="Experimental: sets X/Y to the right edge of this window"/></tooltip>
             </Button>
@@ -185,8 +178,9 @@
             </VBox>
         </HBox>
 
-        <Label text="Behaviour" styleClass="section-title"/>
-        <Separator/>
+        </VBox>
+        <VBox styleClass="card" spacing="10">
+        <Label text="Behaviour" styleClass="card-title"/>
         <VBox fx:id="behaviourBox" spacing="8" styleClass="behaviour-box">
             <ToggleButton fx:id="control" text="Control device" selected="true" maxWidth="Infinity">
                 <tooltip><Tooltip text="Off = view only: mouse and keyboard don't reach the phone"/></tooltip>
@@ -204,8 +198,9 @@
         <Label text="Tip: turn on Stay awake and Turn screen off to keep a charging phone controllable with its screen dark."
                wrapText="true" styleClass="field-hint"/>
 
-        <Label text="Recording" styleClass="section-title"/>
-        <Separator/>
+        </VBox>
+        <VBox styleClass="card" spacing="10">
+        <Label text="Recording" styleClass="card-title"/>
         <VBox styleClass="field">
             <Label text="Format" labelFor="$recordFormat"/>
             <ComboBox fx:id="recordFormat" maxWidth="Infinity" accessibleText="Recording format"/>
@@ -213,7 +208,15 @@
         <CheckBox fx:id="recordWithoutWindow" text="Record without window">
             <tooltip><Tooltip text="Records in the background: no mirror window and no sound on the PC. Use MKV: with no window, Stop has to end scrcpy by force, and an MP4 cut off that way may not play."/></tooltip>
         </CheckBox>
-        <Label fx:id="recordHint" text="Turn on Record in the device card to use these." wrapText="true"
+        <Label fx:id="recordHint" text="Turn on Record under Quick actions to record without a window." wrapText="true"
                styleClass="field-hint"/>
-    </VBox>
+        </VBox>
+        <VBox styleClass="card" spacing="10">
+            <Label text="App" styleClass="card-title"/>
+            <Button fx:id="toolPaths" text="Tool paths…" maxWidth="Infinity" styleClass="btn-outline"/>
+            <Button fx:id="saveFolders" text="Save folders…" maxWidth="Infinity" styleClass="btn-outline"/>
+        </VBox>
+        </VBox>
+    </HBox>
+    </ScrollPane>
 </VBox>

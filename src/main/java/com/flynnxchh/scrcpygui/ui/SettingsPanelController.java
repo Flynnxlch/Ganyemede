@@ -41,18 +41,17 @@ import javafx.util.StringConverter;
 
 /**
  * Wiring for settings.fxml: controls ⇄ {@link ScrcpyOptions} (CLAUDE.md §10). Holds no device logic; MainController
- * loads a device's saved options with {@link #load}, listens to {@link #optionsProperty()}, and places the two
- * blocks ({@link #streamPane()} on the main page, {@link #windowPane()} in the side panel).
+ * loads a device's saved options with {@link #load} and listens to {@link #optionsProperty()}. The dashboard's stream
+ * card shows some of the same controls through {@link #mirror}.
  */
 public class SettingsPanelController {
 
     static final String AUTOMATIC = "Automatic";
     private static final int CUSTOM_QUALITY = -1;
     /** Video and Audio sit side by side when each column gets at least this much width. */
-    private static final double MIN_COLUMN = 280;
+    private static final double MIN_COLUMN = 240;
 
-    @FXML private VBox streamPane;
-    @FXML private VBox windowPane;
+    @FXML private Label deviceLabel;
     @FXML private FlowPane streamColumns;
     @FXML private VBox videoCard;
     @FXML private VBox audioCard;
@@ -105,6 +104,8 @@ public class SettingsPanelController {
     @FXML private ComboBox<RecordFormat> recordFormat;
     @FXML private CheckBox recordWithoutWindow;
     @FXML private Label recordHint;
+    @FXML private Button toolPaths;
+    @FXML private Button saveFolders;
 
     private final ReadOnlyObjectWrapper<ScrcpyOptions> options = new ReadOnlyObjectWrapper<>(ScrcpyOptions.defaults());
     /** The record file isn't a control (MainController adds it per launch), so it's carried over from here. */
@@ -220,14 +221,30 @@ public class SettingsPanelController {
         load(ScrcpyOptions.defaults(), Preset.CUSTOM);
     }
 
-    /** Presets, Video and Audio: shown on the main page. */
-    VBox streamPane() {
-        return streamPane;
+    /** Makes the given controls a second view of this panel's: same choices, value and disabled state, both ways. */
+    void mirror(ComboBox<Preset> presetView, ComboBox<Integer> resolutionView, ComboBox<Integer> fpsView,
+                ComboBox<Integer> qualityView, ToggleSwitch audioView, Button applyView) {
+        mirror(presetView, preset);
+        mirror(resolutionView, resolution);
+        mirror(fpsView, fps);
+        mirror(qualityView, quality);
+        audioView.selectedProperty().bindBidirectional(audio.selectedProperty());
+        audioView.disableProperty().bind(audioSection.disableProperty());
+        applyView.disableProperty().bind(apply.disableProperty());
+        applyView.setOnAction(e -> apply.fire());
     }
 
-    /** Window and Behaviour: shown in the right-hand panel. */
-    VBox windowPane() {
-        return windowPane;
+    private static <T> void mirror(ComboBox<T> view, ComboBox<T> source) {
+        view.setConverter(source.getConverter());
+        view.setItems(source.getItems());
+        view.valueProperty().bindBidirectional(source.valueProperty());
+        view.disableProperty().bind(source.disableProperty());
+    }
+
+    /** Whose settings the page shows; null = no device, so they can't be applied. */
+    void setDeviceName(String name) {
+        deviceLabel.setText(name == null ? "Select a device on the Devices page to apply settings"
+                : "Settings for " + name);
     }
 
     /** Fires when a Behaviour button is clicked. They apply at once, so they aren't edits waiting for Apply. */
@@ -245,6 +262,11 @@ public class SettingsPanelController {
         behaviourBox.setDisable(starting || recording);
         behaviourHint.setText(recording ? "Locked while recording: a change restarts scrcpy and would split the video."
                 : "Applied when you click. A running mirror restarts.");
+    }
+
+    void setAppActions(Runnable onToolPaths, Runnable onSaveFolders) {
+        toolPaths.setOnAction(e -> onToolPaths.run());
+        saveFolders.setOnAction(e -> onSaveFolders.run());
     }
 
     void setOnApply(Runnable r) {

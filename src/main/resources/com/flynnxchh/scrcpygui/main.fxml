@@ -1,210 +1,108 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
-<?import atlantafx.base.controls.Card?>
 <?import com.flynnxchh.scrcpygui.ui.LogPanel?>
+<?import com.flynnxchh.scrcpygui.ui.ToastHost?>
 <?import javafx.scene.control.Button?>
-<?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
-<?import javafx.scene.control.ListView?>
-<?import javafx.scene.control.MenuButton?>
-<?import javafx.scene.control.MenuItem?>
-<?import javafx.scene.control.ScrollPane?>
-<?import javafx.scene.control.Separator?>
-<?import javafx.scene.control.TextArea?>
-<?import javafx.scene.control.ToggleButton?>
-<?import javafx.scene.control.ToolBar?>
+<?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.BorderPane?>
-<?import javafx.scene.layout.FlowPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
-            fx:controller="com.flynnxchh.scrcpygui.ui.MainController">
-
-    <fx:define>
-        <!-- Placed by MainController: streamPane on the main page, windowPane in the right-hand panel. -->
-        <fx:include fx:id="settings" source="settings.fxml"/>
-
-        <!-- Content of the Info dropdown (toolbar "?" button). -->
-        <VBox fx:id="infoBox" styleClass="device-menu, info-menu" spacing="8">
-            <Label text="Command preview" styleClass="text-bold"/>
-            <HBox spacing="8" alignment="TOP_LEFT">
-                <TextArea fx:id="commandPreview" editable="false" wrapText="true" prefRowCount="4"
-                          HBox.hgrow="ALWAYS" styleClass="command-preview"
-                          promptText="Select a device to see the scrcpy command" accessibleText="Command preview"/>
-                <Button fx:id="copyCommandButton" disable="true" styleClass="button-icon, flat" accessibleText="Copy command">
-                    <graphic><FontIcon iconLiteral="fth-copy"/></graphic>
-                    <tooltip><Tooltip text="Copy command"/></tooltip>
+<!-- App shell (DESIGN-GUI.md §4): navigation rail, header, one page at a time, toasts on top. -->
+<StackPane fx:id="root" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" styleClass="app-canvas"
+           fx:controller="com.flynnxchh.scrcpygui.ui.MainController">
+    <BorderPane styleClass="shell">
+        <left>
+            <VBox styleClass="card, rail">
+                <StackPane styleClass="app-mark"><FontIcon iconLiteral="fth-airplay"/></StackPane>
+                <Button fx:id="navDevices" styleClass="rail-item" accessibleText="Devices">
+                    <graphic><FontIcon iconLiteral="fth-smartphone"/></graphic>
+                    <tooltip><Tooltip text="Devices"/></tooltip>
                 </Button>
-            </HBox>
-            <Label fx:id="toolStatus" text="Checking tools…" wrapText="true" styleClass="text-muted"/>
-        </VBox>
-    </fx:define>
-
-    <top>
-        <ToolBar>
-            <Button fx:id="refreshButton" disable="true" styleClass="button-icon, flat" accessibleText="Refresh devices">
-                <graphic><FontIcon iconLiteral="fth-refresh-cw"/></graphic>
-                <tooltip><Tooltip text="Refresh devices"/></tooltip>
-            </Button>
-            <Button fx:id="devicesButton" styleClass="button-icon, flat" accessibleText="Devices">
-                <graphic><FontIcon iconLiteral="fth-smartphone"/></graphic>
-                <tooltip><Tooltip text="Devices"/></tooltip>
-            </Button>
-            <Button fx:id="infoButton" styleClass="button-icon, flat" accessibleText="Command preview and tool status">
-                <graphic><FontIcon iconLiteral="fth-help-circle"/></graphic>
-                <tooltip><Tooltip text="Command preview and tool status"/></tooltip>
-            </Button>
-            <Pane HBox.hgrow="ALWAYS"/>
-            <Button fx:id="logsButton" styleClass="button-icon, flat" accessibleText="Logs">
-                <graphic><FontIcon fx:id="logsIcon" iconLiteral="fth-file-text"/></graphic>
-                <tooltip><Tooltip fx:id="logsTip" text="Logs"/></tooltip>
-            </Button>
-            <MenuButton fx:id="settingsMenu" styleClass="button-icon, flat, no-arrow" accessibleText="Settings">
-                <graphic><FontIcon iconLiteral="fth-settings"/></graphic>
-                <tooltip><Tooltip text="Settings"/></tooltip>
-                <items>
-                    <MenuItem fx:id="toolPathsItem" text="Tool paths…">
-                        <graphic><FontIcon iconLiteral="fth-tool"/></graphic>
-                    </MenuItem>
-                    <MenuItem fx:id="saveFoldersItem" text="Save folders…">
-                        <graphic><FontIcon iconLiteral="fth-folder"/></graphic>
-                    </MenuItem>
-                </items>
-            </MenuButton>
-            <Button fx:id="themeButton" styleClass="button-icon, flat" accessibleText="Switch light or dark theme">
-                <graphic><FontIcon iconLiteral="fth-sun"/></graphic>
-                <tooltip><Tooltip text="Switch light / dark theme"/></tooltip>
-            </Button>
-        </ToolBar>
-    </top>
-
-    <left>
-        <VBox fx:id="devicePane" visible="false" managed="false" styleClass="side-panel, left-panel" spacing="12"
-              prefWidth="230" minWidth="170">
-            <HBox alignment="CENTER_LEFT">
-                <Label text="Devices" styleClass="title-4"/>
-                <Pane HBox.hgrow="ALWAYS"/>
-                <Button fx:id="hideDevicesButton" styleClass="button-icon, flat" accessibleText="Hide device list">
-                    <graphic><FontIcon iconLiteral="fth-chevron-left"/></graphic>
-                    <tooltip><Tooltip text="Hide device list"/></tooltip>
+                <!-- Sessions, Library and About get their pages in Phase 6D. -->
+                <Button fx:id="navSessions" styleClass="rail-item" accessibleText="Sessions" disable="true">
+                    <graphic><FontIcon iconLiteral="fth-activity"/></graphic>
+                    <tooltip><Tooltip text="Sessions"/></tooltip>
                 </Button>
-            </HBox>
-            <ListView fx:id="deviceList" VBox.vgrow="ALWAYS">
-                <placeholder><Label text="No devices connected" styleClass="text-muted"/></placeholder>
-            </ListView>
-        </VBox>
-    </left>
-
-    <center>
-        <StackPane>
-            <ScrollPane fx:id="mainPage" fitToWidth="true" styleClass="edge-to-edge">
-                <VBox fx:id="mainContent" styleClass="panel" spacing="20">
-                    <Card>
-                        <header>
-                            <HBox spacing="12" alignment="CENTER_LEFT">
-                                <FontIcon iconLiteral="fth-smartphone" iconSize="28"/>
-                                <Label fx:id="sessionTitle" text="No device selected" styleClass="title-3"/>
-                                <Pane HBox.hgrow="ALWAYS"/>
-                                <Label fx:id="recordingBadge" visible="false" managed="false"
-                                       styleClass="status-badge, badge-danger" accessibleText="Recording time">
-                                    <graphic><FontIcon iconLiteral="fth-video"/></graphic>
-                                </Label>
-                                <Label fx:id="sessionBadge" text="Idle" styleClass="status-badge"/>
-                            </HBox>
-                        </header>
-                        <body>
-                            <GridPane hgap="16" vgap="8">
-                                <Label text="Model" styleClass="text-muted" GridPane.rowIndex="0"/>
-                                <Label fx:id="modelValue" text="—" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
-                                <Label text="Serial" styleClass="text-muted" GridPane.rowIndex="1"/>
-                                <Label fx:id="serialValue" text="—" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
-                                <Label text="Android" styleClass="text-muted" GridPane.rowIndex="2"/>
-                                <Label fx:id="androidValue" text="—" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
-                                <Label fx:id="sessionHint" wrapText="true" visible="false" managed="false" styleClass="hint-banner"
-                                       GridPane.columnIndex="0" GridPane.rowIndex="3" GridPane.columnSpan="2"/>
-                                <HBox fx:id="shotRow" spacing="8" alignment="CENTER_LEFT" visible="false" managed="false"
-                                      GridPane.columnIndex="0" GridPane.rowIndex="4" GridPane.columnSpan="2">
-                                    <Label fx:id="shotLabel" styleClass="text-muted"/>
-                                    <Hyperlink fx:id="openShotFolder" text="Open folder"/>
-                                </HBox>
-                            </GridPane>
-                        </body>
-                        <footer>
-                            <!-- Wraps the quick actions onto a second line on narrow windows instead of clipping. -->
-                            <FlowPane hgap="16" vgap="8">
-                                <HBox spacing="8" alignment="CENTER_LEFT">
-                                    <Button fx:id="startButton" text="Start" disable="true" styleClass="accent">
-                                        <graphic><FontIcon iconLiteral="fth-play"/></graphic>
-                                    </Button>
-                                    <Button fx:id="stopButton" text="Stop" disable="true" styleClass="button-outlined">
-                                        <graphic><FontIcon iconLiteral="fth-square"/></graphic>
-                                    </Button>
-                                    <ToggleButton fx:id="recordToggle" text="Record" styleClass="button-outlined"
-                                                  accessibleText="Record the next session">
-                                        <graphic><FontIcon iconLiteral="fth-video"/></graphic>
-                                        <tooltip><Tooltip fx:id="recordTip" text="Record to a file when you press Start"/></tooltip>
-                                    </ToggleButton>
-                                </HBox>
-                                <HBox fx:id="quickActions" spacing="2" alignment="CENTER_LEFT">
-                                    <Button fx:id="keyBack" styleClass="button-icon, flat" accessibleText="Back">
-                                        <graphic><FontIcon iconLiteral="fth-arrow-left"/></graphic>
-                                        <tooltip><Tooltip text="Back"/></tooltip>
-                                    </Button>
-                                    <Button fx:id="keyHome" styleClass="button-icon, flat" accessibleText="Home">
-                                        <graphic><FontIcon iconLiteral="fth-home"/></graphic>
-                                        <tooltip><Tooltip text="Home"/></tooltip>
-                                    </Button>
-                                    <Button fx:id="keyRecents" styleClass="button-icon, flat" accessibleText="Recent apps">
-                                        <graphic><FontIcon iconLiteral="fth-layers"/></graphic>
-                                        <tooltip><Tooltip text="Recent apps"/></tooltip>
-                                    </Button>
-                                    <Button fx:id="keyVolumeDown" styleClass="button-icon, flat" accessibleText="Volume down">
-                                        <graphic><FontIcon iconLiteral="fth-volume-1"/></graphic>
-                                        <tooltip><Tooltip text="Volume down"/></tooltip>
-                                    </Button>
-                                    <Button fx:id="keyVolumeUp" styleClass="button-icon, flat" accessibleText="Volume up">
-                                        <graphic><FontIcon iconLiteral="fth-volume-2"/></graphic>
-                                        <tooltip><Tooltip text="Volume up"/></tooltip>
-                                    </Button>
-                                    <Button fx:id="keyWake" styleClass="button-icon, flat" accessibleText="Wake screen">
-                                        <graphic><FontIcon iconLiteral="fth-eye"/></graphic>
-                                        <tooltip><Tooltip text="Wake screen (only turns it on)"/></tooltip>
-                                    </Button>
-                                    <Button fx:id="keyPower" styleClass="button-icon, flat" accessibleText="Power">
-                                        <graphic><FontIcon iconLiteral="fth-power"/></graphic>
-                                        <tooltip><Tooltip text="Power (turns the screen on or off)"/></tooltip>
-                                    </Button>
-                                    <Button fx:id="screenshotButton" styleClass="button-icon, flat" accessibleText="Take screenshot">
-                                        <graphic><FontIcon iconLiteral="fth-camera"/></graphic>
-                                        <tooltip><Tooltip text="Take screenshot"/></tooltip>
-                                    </Button>
-                                </HBox>
-                            </FlowPane>
-                        </footer>
-                    </Card>
-                    <!-- MainController adds the Presets / Video / Audio block here. -->
-                </VBox>
-            </ScrollPane>
-            <LogPanel fx:id="logPanel" visible="false"/>
-        </StackPane>
-    </center>
-
-    <right>
-        <HBox fx:id="rightPane">
-        <VBox styleClass="side-rail" alignment="TOP_CENTER">
-            <Button fx:id="settingsToggle" styleClass="button-icon, flat" accessibleText="Hide window settings">
-                <graphic><FontIcon fx:id="settingsToggleIcon" iconLiteral="fth-chevron-right"/></graphic>
-                <tooltip><Tooltip fx:id="settingsToggleTip" text="Hide window settings"/></tooltip>
-            </Button>
-        </VBox>
-        <ScrollPane fx:id="settingsPane" fitToWidth="true" prefWidth="280" minWidth="240" styleClass="edge-to-edge"/>
-        </HBox>
-    </right>
-
-</BorderPane>
+                <Button fx:id="navLibrary" styleClass="rail-item" accessibleText="Library" disable="true">
+                    <graphic><FontIcon iconLiteral="fth-film"/></graphic>
+                    <tooltip><Tooltip text="Library"/></tooltip>
+                </Button>
+                <Button fx:id="navLogs" styleClass="rail-item" accessibleText="Logs">
+                    <graphic><FontIcon iconLiteral="fth-file-text"/></graphic>
+                    <tooltip><Tooltip text="Logs"/></tooltip>
+                </Button>
+                <Button fx:id="navSettings" styleClass="rail-item" accessibleText="Settings">
+                    <graphic><FontIcon iconLiteral="fth-settings"/></graphic>
+                    <tooltip><Tooltip text="Settings"/></tooltip>
+                </Button>
+                <Pane VBox.vgrow="ALWAYS"/>
+                <Button fx:id="navAbout" styleClass="rail-item" accessibleText="About" disable="true">
+                    <graphic><FontIcon iconLiteral="fth-info"/></graphic>
+                    <tooltip><Tooltip text="About"/></tooltip>
+                </Button>
+            </VBox>
+        </left>
+        <center>
+            <VBox styleClass="main-column">
+                <HBox styleClass="header">
+                    <Label fx:id="pageTitle" text="Devices" styleClass="header-title"/>
+                    <Pane HBox.hgrow="ALWAYS"/>
+                    <HBox fx:id="searchBox" styleClass="pill-search">
+                        <FontIcon iconLiteral="fth-search"/>
+                        <TextField fx:id="search" promptText="Search devices" accessibleText="Search devices"
+                                   HBox.hgrow="ALWAYS"/>
+                    </HBox>
+                    <Button fx:id="adbChip" text="Checking tools…" styleClass="btn-outline, adb-chip">
+                        <tooltip><Tooltip text="Open Tool paths"/></tooltip>
+                    </Button>
+                    <Button fx:id="themeButton" styleClass="btn-icon" accessibleText="Switch light or dark theme">
+                        <graphic><FontIcon fx:id="themeIcon" iconLiteral="fth-sun"/></graphic>
+                        <tooltip><Tooltip text="Switch light or dark theme"/></tooltip>
+                    </Button>
+                </HBox>
+                <StackPane VBox.vgrow="ALWAYS" minHeight="0">
+                    <!-- §4.4: 65/35 % over three equal cards, 56/44 % of the height. Cards scroll, the page doesn't. -->
+                    <GridPane fx:id="devicesPage" vgap="16">
+                        <columnConstraints><ColumnConstraints percentWidth="100"/></columnConstraints>
+                        <rowConstraints>
+                            <RowConstraints percentHeight="56" minHeight="0"/>
+                            <RowConstraints percentHeight="44" minHeight="0"/>
+                        </rowConstraints>
+                        <GridPane hgap="16" minHeight="0">
+                            <columnConstraints>
+                                <ColumnConstraints percentWidth="65"/>
+                                <ColumnConstraints percentWidth="35"/>
+                            </columnConstraints>
+                            <rowConstraints><RowConstraints percentHeight="100" minHeight="0"/></rowConstraints>
+                            <fx:include fx:id="devices" source="device-manager.fxml"/>
+                            <fx:include fx:id="selected" source="selected-device.fxml" GridPane.columnIndex="1"/>
+                        </GridPane>
+                        <GridPane hgap="16" minHeight="0" GridPane.rowIndex="1">
+                            <columnConstraints>
+                                <ColumnConstraints percentWidth="33.33"/>
+                                <ColumnConstraints percentWidth="33.33"/>
+                                <ColumnConstraints percentWidth="33.34"/>
+                            </columnConstraints>
+                            <rowConstraints><RowConstraints percentHeight="100" minHeight="0"/></rowConstraints>
+                            <fx:include fx:id="quick" source="quick-actions.fxml"/>
+                            <fx:include fx:id="stream" source="stream-settings.fxml" GridPane.columnIndex="1"/>
+                            <fx:include fx:id="recent" source="recent-sessions.fxml" GridPane.columnIndex="2"/>
+                        </GridPane>
+                    </GridPane>
+                    <fx:include fx:id="settings" source="settings.fxml" visible="false"/>
+                    <LogPanel fx:id="logPanel" visible="false"/>
+                </StackPane>
+            </VBox>
+        </center>
+    </BorderPane>
+    <ToastHost fx:id="toasts"/>
+</StackPane>

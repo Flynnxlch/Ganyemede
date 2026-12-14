@@ -1,115 +1,194 @@
 package com.flynnxchh.scrcpygui.ui;
 
-import atlantafx.base.theme.Styles;
 import com.flynnxchh.scrcpygui.adb.Device;
-import com.flynnxchh.scrcpygui.adb.DeviceState;
-import com.flynnxchh.scrcpygui.scrcpy.ScrcpySession;
-import java.util.function.Function;
+import com.flynnxchh.scrcpygui.ui.DeviceStatus.Filter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import javafx.animation.Interpolator;
+import javafx.animation.RotateTransition;
 import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-import javafx.geometry.Pos;
+import javafx.fxml.FXML;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
-import javafx.scene.control.ListView;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
+import javafx.scene.control.MenuButton;
+import javafx.scene.control.RadioMenuItem;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.javafx.FontIcon;
 
-/** The device list on the left: custom cells, and keeps the selection by serial when the list is replaced. */
-final class DevicePanelController {
+/** The device manager card: filters, the selection (kept by serial) and one {@link DeviceRow} per listed device. */
+public class DevicePanelController {
 
-    private final ListView<Device> list;
+    /** Below this card width, "Pair device" shrinks to its icon so the header never clips. */
+    private static final double NARROW = 620;
 
-    /** @param sessionState session state per serial, so mirroring devices show "Running" */
-    DevicePanelController(ListView<Device> list, Function<String, ScrcpySession.State> sessionState) {
-        this.list = list;
-        list.setCellFactory(v -> new DeviceCell(sessionState));
+    @FXML private VBox card;
+    @FXML private SegmentedControl connection;
+    @FXML private MenuButton filterButton;
+    @FXML private Button refreshButton;
+    @FXML private FontIcon refreshIcon;
+    @FXML private Button pairButton;
+    @FXML private ScrollPane scroll;
+    @FXML private VBox rowBox;
+    @FXML private VBox empty;
+    @FXML private Label emptyTitle;
+    @FXML private Button emptyPair;
+    @FXML private Label noMatch;
+
+    private final ObservableList<Device> devices = FXCollections.observableArrayList();
+    private final ReadOnlyObjectWrapper<Device> selected = new ReadOnlyObjectWrapper<>();
+    private final Map<String, DeviceRow> rows = new LinkedHashMap<>();
+    private DeviceRow.Actions actions;
+    private Function<Device, DeviceStatus> status;
+    private Predicate<Device> canStart;
+    private Filter.State stateFilter = Filter.State.ALL;
+    private String query = "";
+
+    @FXML
+    private void initialize() {
+        ToggleGroup group = new ToggleGroup();
+        for (Filter.State s : Filter.State.values()) {
+            RadioMenuItem item = new RadioMenuItem(s.label);
+            item.setToggleGroup(group);
+            item.setSelected(s == stateFilter);
+            item.setOnAction(e -> {
+                stateFilter = s;
+                filterButton.getStyleClass().remove("filtering");
+                if (s != Filter.State.ALL) {
+                    filterButton.getStyleClass().add("filtering");
+                }
+                filterButton.setAccessibleText("Filter by state: " + s.label);
+                refresh();
+            });
+            filterButton.getItems().add(item);
+        }
+        connection.selectedIndexProperty().addListener((o, a, b) -> refresh());
+        card.widthProperty().addListener((o, a, w) -> pairButton.setText(w.doubleValue() < NARROW ? "" : "Pair device"));
+        rowBox.addEventHandler(KeyEvent.KEY_PRESSED, this::onKey);
     }
 
-    /** Selects {@code d} by serial (from the toolbar menu). */
-    void select(Device d) {
-        list.getItems().stream().filter(x -> x.serial().equals(d.serial())).findFirst()
-                .ifPresent(x -> list.getSelectionModel().select(x));
+    /** @param canStart whether Start would work for a device right now */
+    void init(DeviceRow.Actions actions, Function<Device, DeviceStatus> status, Predicate<Device> canStart) {
+        this.actions = actions;
+        this.status = status;
+        this.canStart = canStart;
     }
 
-        /** Redraws the cells after a session state change. */
-    void refreshCells() {
-        list.refresh();
+    /** Null disables the buttons: the tools aren't ready. */
+    void setAdbActions(Runnable onRefresh, Runnable onPair) {
+        refreshButton.setDisable(onRefresh == null);
+        refreshButton.setOnAction(e -> {
+            if (!Motion.reduced()) {
+                RotateTransition turn = new RotateTransition(Motion.STATUS, refreshIcon);
+                turn.setFromAngle(0);
+                turn.setToAngle(360);
+                turn.setInterpolator(Interpolator.EASE_OUT);
+                turn.play();
+            }
+            onRefresh.run();
+        });
+        for (Button b : List.of(pairButton, emptyPair)) {
+            b.setDisable(onPair == null);
+            b.setOnAction(e -> onPair.run());
+        }
+    }
+
+    void setQuery(String text) {
+        query = text;
+        refresh();
     }
 
     ReadOnlyObjectProperty<Device> selected() {
-        return list.getSelectionModel().selectedItemProperty();
+        return selected.getReadOnlyProperty();
     }
 
-    List<Device> devices() {
-        return List.copyOf(list.getItems());
+    void select(Device d) {
+        selected.set(d); // MainController refreshes the rows along with the other cards
     }
 
     /** Live view of the list, for a window that stays open while phones come and go. */
     ObservableList<Device> liveDevices() {
-        return list.getItems();
+        return devices;
     }
 
-    /** Replaces the list; the same serial stays selected, or the selection clears if it disconnected. */
-    void setDevices(List<Device> devices) {
-        Device before = list.getSelectionModel().getSelectedItem();
-        list.getItems().setAll(devices);
-        list.getSelectionModel().clearSelection();
-        if (before != null) {
-            for (int i = 0; i < devices.size(); i++) {
-                if (devices.get(i).serial().equals(before.serial())) {
-                    list.getSelectionModel().select(i);
-                    break;
-                }
+    /** The same serial stays selected, or the selection clears if it disconnected. Call {@link #refresh} after. */
+    void setDevices(List<Device> now) {
+        devices.setAll(now);
+        emptyTitle.setText("No devices found"); // until the first answer it says "Looking for devices…"
+        Device before = selected.get();
+        selected.set(before == null ? null : now.stream().filter(d -> d.serial().equals(before.serial()))
+                .findFirst().orElse(null));
+    }
+
+    /** Brings every row up to date. Rows are reused, so a running status animation isn't cut. */
+    void refresh() {
+        Filter filter = new Filter(query, Filter.Connection.values()[connection.selectedIndexProperty().get()],
+                stateFilter);
+        List<Node> shown = new ArrayList<>();
+        rows.keySet().retainAll(devices.stream().map(Device::serial).toList());
+        for (Device d : devices) {
+            DeviceStatus s = status.apply(d);
+            DeviceRow row = rows.computeIfAbsent(d.serial(), k -> newRow(d));
+            row.update(d, s, canStart.test(d), selected.get() != null && selected.get().serial().equals(d.serial()));
+            if (filter.matches(d, s)) {
+                shown.add(row);
             }
+        }
+        if (!rowBox.getChildren().equals(shown)) {
+            rowBox.getChildren().setAll(shown);
+        }
+        show(scroll, !shown.isEmpty());
+        show(empty, devices.isEmpty());
+        show(noMatch, shown.isEmpty() && !devices.isEmpty());
+    }
+
+    private DeviceRow newRow(Device d) {
+        DeviceRow row = new DeviceRow(d, actions);
+        row.setOnMousePressed(e -> {
+            row.requestFocus();
+            select(row.device());
+        });
+        return row;
+    }
+
+    /** Up and Down move through the rows, Enter and Space select the focused one. */
+    private void onKey(KeyEvent e) {
+        if (!(e.getTarget() instanceof DeviceRow row)) {
+            return; // a button inside the row handles its own keys
+        }
+        int step = switch (e.getCode()) {
+            case UP -> -1;
+            case DOWN -> 1;
+            case ENTER, SPACE -> 0;
+            default -> 2;
+        };
+        if (step == 2) {
+            return;
+        }
+        e.consume();
+        List<Node> all = rowBox.getChildren();
+        DeviceRow target = (DeviceRow) all.get(Math.clamp(all.indexOf(row) + step, 0, all.size() - 1));
+        target.requestFocus();
+        select(target.device());
+        double hidden = rowBox.getHeight() - scroll.getViewportBounds().getHeight();
+        if (hidden > 0) { // centers the row as far as the list allows
+            double center = target.getBoundsInParent().getCenterY() - scroll.getViewportBounds().getHeight() / 2;
+            scroll.setVvalue(Math.clamp(center / hidden, 0, 1));
         }
     }
 
-    private static final class DeviceCell extends ListCell<Device> {
-        private final FontIcon icon = new FontIcon();
-        private final Label name = new Label();
-        private final Label serial = new Label();
-        private final Label hint = new Label();
-        private final Label badge = new Label();
-        private final HBox root;
-        private final Function<String, ScrcpySession.State> sessionState;
-
-        DeviceCell(Function<String, ScrcpySession.State> sessionState) {
-            this.sessionState = sessionState;
-            serial.getStyleClass().addAll(Styles.TEXT_MUTED, Styles.TEXT_SMALL);
-            name.getStyleClass().add(Styles.TEXT_BOLD);
-            hint.getStyleClass().add("device-hint");
-            hint.setWrapText(true);
-            badge.getStyleClass().add("status-badge");
-            VBox text = new VBox(2, name, serial, hint);
-            HBox.setHgrow(text, Priority.ALWAYS);
-            root = new HBox(10, icon, text, badge);
-            root.setAlignment(Pos.CENTER_LEFT);
-            setPrefWidth(0); // lets the cell follow the list width so the hint wraps instead of scrolling sideways
-        }
-
-        @Override
-        protected void updateItem(Device d, boolean empty) {
-            super.updateItem(d, empty);
-            if (empty || d == null) {
-                setGraphic(null);
-                return;
-            }
-            icon.setIconLiteral(d.wifi() ? "fth-wifi" : "fth-link-2");
-            name.setText(d.displayName());
-            serial.setText(d.serial());
-            boolean running = sessionState.apply(d.serial()) == ScrcpySession.State.RUNNING;
-            badge.setText(running ? "Running" : d.state().label());
-            badge.getStyleClass().removeIf(c -> c.startsWith("badge-"));
-            badge.getStyleClass().add(running ? "badge-success" : d.state().badgeClass());
-            String h = d.state() == DeviceState.DEVICE ? "" : d.state().hint().orElse("");
-            hint.setText(h);
-            hint.setVisible(!h.isEmpty());
-            hint.setManaged(!h.isEmpty());
-            setAccessibleText(d.displayName() + ", " + badge.getText() + (h.isEmpty() ? "" : ". " + h));
-            setGraphic(root);
-        }
+    private static void show(Node n, boolean visible) {
+        n.setVisible(visible);
+        n.setManaged(visible);
     }
 }

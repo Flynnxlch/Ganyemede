@@ -1,23 +1,178 @@
-/* Page layout: panels and side columns. Colors only through the tokens in theme-*.css (StylesCssTest). */
+/* App shell and page layout (DESIGN-GUI.md §4). Colors only through the tokens in theme-*.css (StylesCssTest). */
 
-.panel {
+.app-canvas {
+    -fx-background-color: -color-bg-default;
+}
+
+.shell {
+    -fx-padding: 24;
+}
+
+.main-column {
+    -fx-spacing: 16;
+    -fx-padding: 0 0 0 16;
+}
+
+/* Navigation rail (§4.2) */
+.card.rail {
+    -fx-min-width: 72;
+    -fx-max-width: 72;
+    -fx-padding: 14 0 14 0;
+    -fx-spacing: 12;
+    -fx-alignment: top-center;
+    -fx-background-radius: 32, 31;
+}
+
+.app-mark {
+    -fx-min-height: 44;
+    -fx-max-width: 44;
+}
+
+.app-mark .ikonli-font-icon {
+    -fx-icon-color: -color-accent-fg;
+    -fx-icon-size: 24;
+}
+
+/* Header (§4.3) */
+.header {
+    -fx-spacing: 12;
+    -fx-alignment: center-left;
+    -fx-min-height: 44;
+}
+
+.header-title {
+    -fx-font-family: "Inter Tabular Medium";
+    -fx-font-size: 30px;
+}
+
+.pill-search {
+    -fx-pref-width: 260;
+}
+
+/* Cards */
+.card-header,
+.card-footer {
+    -fx-spacing: 8;
+    -fx-alignment: center-left;
+    -fx-min-height: 40;
+}
+
+.card-body {
+    -fx-spacing: 12;
+}
+
+.facts {
+    -fx-padding: 0 10 0 0; /* keeps the values clear of the scrollbar */
+    -fx-hgap: 16;
+    -fx-vgap: 8;
+}
+
+.stream-grid {
+    -fx-hgap: 12;
+    -fx-vgap: 12;
+}
+
+.field {
+    -fx-spacing: 4;
+}
+
+.row-actions {
+    -fx-spacing: 8;
+    -fx-alignment: center;
+}
+
+/* Fixed, so the buttons of all rows line up whatever the status says. */
+.row-status {
+    -fx-min-width: 88;
+    -fx-alignment: center-left;
+}
+
+/* Settings page */
+.settings-page {
+    -fx-spacing: 16;
+}
+
+.card.settings-bar {
+    -fx-spacing: 8;
+    -fx-alignment: center-left;
+    -fx-padding: 16 24 16 24;
+}
+
+.settings-cards,
+.side-cards {
+    -fx-spacing: 16;
+}
+
+.side-cards {
+    -fx-min-width: 300;
+    -fx-max-width: 300;
+}
+
+/* Low windows, e.g. 1080p at 150 % scaling: MainController sets :compact from the height. */
+.app-canvas:compact .shell {
     -fx-padding: 16;
 }
 
-.side-panel {
-    -fx-padding: 16;
-    -fx-background-color: -color-bg-subtle;
+.app-canvas:compact .main-column {
+    -fx-spacing: 12;
 }
 
-.left-panel {
-    -fx-border-color: -color-border-default;
-    -fx-border-width: 0 1 0 0;
+.app-canvas:compact .header {
+    -fx-min-height: 40;
 }
 
-/* Narrow strip holding the settings hide/show button; it stays visible when the settings are hidden. */
-.side-rail {
-    -fx-padding: 8 4 8 4;
-    -fx-background-color: -color-bg-subtle;
-    -fx-border-color: -color-border-default;
-    -fx-border-width: 0 0 0 1;
+.app-canvas:compact .header-title {
+    -fx-font-size: 24px;
+}
+
+.app-canvas:compact .card {
+    -fx-padding: 14 16 14 16;
+    -fx-spacing: 8;
+}
+
+.app-canvas:compact .card.rail {
+    -fx-padding: 14 0 14 0;
+}
+
+.app-canvas:compact .card-title {
+    -fx-font-size: 17px;
+}
+
+.app-canvas:compact .card-header {
+    -fx-min-height: 36;
+}
+
+.app-canvas:compact .card-body,
+.app-canvas:compact .stream-grid {
+    -fx-spacing: 8;
+    -fx-vgap: 8;
+}
+
+.app-canvas:compact .stream-grid .label {
+    -fx-font-size: 12px;
+}
+
+.app-canvas:compact .stream-grid .combo-box {
+    -fx-min-height: 32;
+    -fx-pref-height: 32;
+}
+
+.app-canvas:compact .stream-grid .combo-box .list-cell {
+    -fx-font-size: 13px;
+}
+
+.app-canvas:compact .stream-grid .field {
+    -fx-spacing: 2;
+}
+
+.app-canvas:compact .facts {
+    -fx-vgap: 4;
+}
+
+.app-canvas:compact .card-body > .tile {
+    -fx-padding: 8 12 8 12;
+}
+
+.app-canvas:compact .kpi-number {
+    -fx-font-size: 18px;
 }

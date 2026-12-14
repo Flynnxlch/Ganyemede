@@ -1,6 +1,5 @@
 package com.flynnxchh.scrcpygui.ui;
 
-import atlantafx.base.theme.Styles;
 import com.flynnxchh.scrcpygui.util.LogSink;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -13,7 +12,6 @@ import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.input.Clipboard;
@@ -25,7 +23,7 @@ import org.kordamp.ikonli.javafx.FontIcon;
 import org.kordamp.ikonli.feather.Feather;
 
 /**
- * The Logs page: a read-only log with a level and text filter, shown instead of the main page.
+ * The Logs page: a read-only log with a level and text filter, one of the pages.
  * The logging methods are safe from any thread.
  */
 public class LogPanel extends VBox implements LogSink {
@@ -46,7 +44,7 @@ public class LogPanel extends VBox implements LogSink {
     private final ComboBox<String> level = new ComboBox<>();
     private final TextField search = new TextField();
     private LogFilter filter = LogFilter.ALL;
-    /** A warning or error arrived while this page was hidden; the toolbar marks the Logs button. */
+    /** A warning or error arrived while this page was hidden; the navigation rail marks Logs. */
     private final BooleanProperty unseenProblems = new SimpleBooleanProperty();
 
     public LogPanel() {
@@ -66,25 +64,21 @@ public class LogPanel extends VBox implements LogSink {
             Clipboard.getSystemClipboard().setContent(c);
         });
         for (Button b : new Button[] {clear, copy}) {
-            b.getStyleClass().addAll(Styles.FLAT, Styles.SMALL);
+            b.getStyleClass().add("btn-outline");
         }
 
         level.getItems().setAll(LEVELS.keySet());
         level.getSelectionModel().selectFirst();
         level.setAccessibleText("Log level filter");
-        level.getStyleClass().add(Styles.SMALL);
         level.valueProperty().addListener((o, a, b) -> applyFilter());
         search.setPromptText("Filter…");
         search.setAccessibleText("Filter log text");
-        search.getStyleClass().add(Styles.SMALL);
         search.textProperty().addListener((o, a, b) -> applyFilter());
         HBox.setHgrow(search, Priority.ALWAYS);
 
-        Label title = new Label("Logs");
-        title.getStyleClass().add(Styles.TITLE_3);
         setSpacing(12);
-        getStyleClass().add("panel");
-        getChildren().setAll(title, new HBox(8, clear, copy, level, search), area);
+        getStyleClass().add("card");
+        getChildren().setAll(new HBox(8, clear, copy, level, search), area);
         VBox.setVgrow(area, Priority.ALWAYS);
         // Opening the page counts as seeing what's in it.
         visibleProperty().addListener((o, was, now) -> {

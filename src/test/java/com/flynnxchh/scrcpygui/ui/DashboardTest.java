@@ -1,0 +1,274 @@
+package com.flynnxchh.scrcpygui.ui;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.flynnxchh.scrcpygui.App;
+import com.flynnxchh.scrcpygui.adb.AdbService;
+import com.flynnxchh.scrcpygui.adb.Device;
+import com.flynnxchh.scrcpygui.adb.DeviceState;
+import com.flynnxchh.scrcpygui.adb.DeviceWatcher;
+import com.flynnxchh.scrcpygui.scrcpy.CapabilitiesService;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyLauncher;
+import com.flynnxchh.scrcpygui.settings.AppConfig;
+import com.flynnxchh.scrcpygui.settings.Preset;
+import com.flynnxchh.scrcpygui.settings.SettingsStore;
+import com.flynnxchh.scrcpygui.settings.Theme;
+import com.flynnxchh.scrcpygui.util.FakeProcess;
+import com.flynnxchh.scrcpygui.util.FakeProcessRunner;
+import com.flynnxchh.scrcpygui.util.ToolPaths;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import javafx.application.Platform;
+import javafx.fxml.FXMLLoader;
+import javafx.scene.Parent;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** The real main.fxml and controllers with a fake process runner; no window, no phone. */
+class DashboardTest {
+
+    private static final Device A = phone("SERIAL_A", DeviceState.DEVICE);
+    private static final Device B = phone("10.0.0.5:5555", DeviceState.DEVICE);
+
+    @TempDir Path dir;
+    private final FakeProcessRunner fake = new FakeProcessRunner();
+    private MainController main;
+    private Parent root;
+    private ScrcpyLauncher launcher;
+    private SettingsStore store;
+
+    private static Device phone(String serial, DeviceState state) {
+        return Device.listed(serial, state, Optional.of("Pixel_7"), Optional.empty(), Optional.empty())
+                .withDetails(Optional.empty(), Optional.empty(), Optional.of("14"), OptionalInt.of(34));
+    }
+
+    @BeforeAll
+    static void startToolkit() {
+        try {
+            Platform.startup(() -> { });
+        } catch (IllegalStateException alreadyRunning) {
+            // another test class started it
+        }
+        Platform.setImplicitExit(false);
+    }
+
+    private static <T> T fx(Callable<T> body) throws Exception {
+        CompletableFuture<T> done = new CompletableFuture<>();
+        Platform.runLater(() -> {
+            try {
+                done.complete(body.call());
+            } catch (Throwable t) {
+                done.completeExceptionally(t);
+            }
+        });
+        return done.get(10, TimeUnit.SECONDS);
+    }
+
+    @BeforeEach
+    void load() throws Exception {
+        fx(() -> {
+            FXMLLoader loader = new FXMLLoader(App.class.getResource("main.fxml"));
+            root = loader.load();
+            main = loader.getController();
+            Scene scene = new Scene(root, 1180, 660);
+            scene.getStylesheets().setAll(ThemeManager.stylesheets(Theme.DARK));
+            AppConfig config = new AppConfig(dir);
+            store = new SettingsStore(dir);
+            main.init(() -> { }, () -> { }, () -> { }, store, config);
+            ToolPaths.Resolved tools = new ToolPaths.Resolved(dir, List.of());
+            Path adb = dir.resolve("adb.exe");
+            AdbService service = new AdbService(fake, adb, dir);
+            main.attachAdb(service, new DeviceWatcher(service, main.log(), Platform::runLater, l -> { }), config);
+            launcher = new ScrcpyLauncher(fake, tools, adb, main.log(), Platform::runLater, main::onSessionStatus);
+            main.attachLauncher(launcher, new CapabilitiesService(fake, tools, adb, main.log()));
+            main.showDevices(List.of(A, B));
+            root.applyCss();
+            root.layout();
+            return null;
+        });
+    }
+
+    @AfterEach
+    void stop() throws Exception {
+        launcher.stopAll();
+        fx(() -> {
+            main.stopTimers();
+            return null;
+        });
+    }
+
+    private List<DeviceRow> rows() {
+        return root.lookupAll(".device-row").stream().map(DeviceRow.class::cast).toList();
+    }
+
+    private static Button start(DeviceRow row) {
+        return (Button) row.lookup(".btn-icon");
+    }
+
+    private static String status(DeviceRow row) {
+        return ((Label) row.lookup(".status-label")).getText();
+    }
+
+    @SuppressWarnings("unchecked")
+    private <T> T node(String id) {
+        T n = (T) root.lookup("#" + id);
+        assertNotNull(n, id);
+        return n;
+    }
+
+    /** Polls because results come from virtual threads. */
+    private static void await(String what, Callable<Boolean> condition) throws Exception {
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(6);
+        while (!fx(condition)) {
+            assertTrue(System.nanoTime() < end, "timed out waiting for: " + what);
+            Thread.sleep(20);
+        }
+    }
+
+    @Test
+    void startAndStop_reactAtOnce_andUpdateTheSameRow() throws Exception {
+        fake.nextStart(new FakeProcess(""));
+        DeviceRow row = fx(() -> {
+            DeviceRow r = rows().get(0);
+            start(r).fire();
+            assertEquals("Starting", status(r), "in the same frame");
+            Button cta = node("main");
+            assertEquals("Stop", cta.getText(), "the row's device was selected");
+            assertTrue(cta.getStyleClass().contains("pending"));
+            start(r).fire(); // ignored while starting
+            return r;
+        });
+        await("mirroring", () -> status(row).equals("Mirroring"));
+        fx(() -> {
+            assertEquals(1, fake.started.size());
+            assertSame(row, rows().get(0));
+            assertEquals(1, root.lookupAll(".session-row").size());
+            assertTrue(((ToggleButton) node("record")).isDisabled(), "recording can't change while mirroring");
+            main.showDevices(List.of(B, A));
+            assertTrue(rows().contains(row), "rows are kept by serial");
+
+            start(row).fire();
+            assertEquals("Stopping", status(row));
+            return null;
+        });
+        await("ready", () -> status(row).equals("Ready"));
+        assertFalse(launcher.isRunning(A.serial()));
+    }
+
+    @Test
+    void failedStart_showsErrorThenRollsBack_andKeepsTheReason() throws Exception {
+        fake.nextStartFails(new IOException("no such file"));
+        DeviceRow row = fx(() -> {
+            start(rows().get(0)).fire();
+            return rows().get(0);
+        });
+        await("error", () -> status(row).equals("Error"));
+        fx(() -> {
+            assertTrue(root.lookup(".toast").isVisible());
+            return null;
+        });
+        await("rolled back", () -> status(row).equals("Ready"));
+        fx(() -> {
+            assertTrue(((Label) node("hint")).getText().contains("no such file"));
+            assertFalse(start(row).isDisabled());
+            return null;
+        });
+    }
+
+    @Test
+    void dashboardEdits_waitForApply_perDevice() throws Exception {
+        fx(() -> {
+            select(0);
+            ComboBox<Preset> preset = node("preset");
+            TextField command = node("command");
+            Button apply = node("apply");
+            assertTrue(apply.isDisabled());
+            preset.setValue(Preset.SMOOTH);
+            assertTrue(command.getText().contains("--max-size=1280"), command.getText());
+            assertFalse(apply.isDisabled());
+            assertEquals(Preset.CUSTOM, store.load(A.serial()).preset(), "not saved yet");
+
+            select(1);
+            assertFalse(command.getText().contains("--max-size"), "another device, its own settings");
+            select(0);
+            assertEquals(Preset.SMOOTH, preset.getValue(), "the edit is still there");
+            apply.fire();
+            assertTrue(apply.isDisabled());
+            assertEquals(Preset.SMOOTH, store.load(A.serial()).preset());
+
+            ComboBox<Integer> resolution = node("resolution");
+            resolution.setValue(1920);
+            assertEquals(Preset.CUSTOM, preset.getValue());
+            return null;
+        });
+    }
+
+    @Test
+    void behaviourButton_appliesOnClick_otherEditsKeepWaiting() throws Exception {
+        fx(() -> {
+            select(0);
+            ((ComboBox<Integer>) node("resolution")).setValue(1600);
+            ((ToggleButton) node("stayAwake")).fire();
+            var saved = store.load(A.serial()).options();
+            assertTrue(saved.stayAwake());
+            assertEquals(0, saved.maxSize());
+            assertFalse(((Button) node("apply")).isDisabled());
+            return null;
+        });
+    }
+
+    @Test
+    void recordToggle_addsTheFileToTheCommand() throws Exception {
+        fx(() -> {
+            select(0);
+            ((ToggleButton) node("record")).fire();
+            assertTrue(((TextField) node("command")).getText().contains("--record="));
+            select(1);
+            assertFalse(((ToggleButton) node("record")).isSelected(), "per device");
+            return null;
+        });
+    }
+
+    @Test
+    void searchAndArrowKeys() throws Exception {
+        fx(() -> {
+            select(0);
+            DeviceRow first = rows().get(0);
+            first.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.DOWN, false, false, false, false));
+            assertEquals(B.serial(), ((Label) node("serial")).getText());
+            ((TextField) node("search")).setText("serial_a");
+            assertEquals(List.of(first), rows());
+            ((TextField) node("search")).setText("nothing");
+            assertTrue(((Label) node("noMatch")).isVisible());
+            main.showDevices(List.of());
+            assertTrue(((Parent) node("empty")).isVisible());
+            return null;
+        });
+    }
+
+    private void select(int row) {
+        DeviceRow r = rows().get(row);
+        r.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.SPACE, false, false, false, false));
+    }
+}

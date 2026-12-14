@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import com.flynnxchh.scrcpygui.ui.SegmentedControl?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.MenuButton?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<!-- Device manager (DESIGN-GUI.md §5). -->
+<VBox fx:id="card" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" styleClass="card"
+      fx:controller="com.flynnxchh.scrcpygui.ui.DevicePanelController">
+    <HBox styleClass="card-header">
+        <Label text="Device manager" styleClass="card-title" minWidth="0"/>
+        <Pane HBox.hgrow="ALWAYS"/>
+        <SegmentedControl fx:id="connection" labels="All, USB, Wi-Fi"/>
+        <MenuButton fx:id="filterButton" styleClass="btn-icon, no-arrow" accessibleText="Filter by state">
+            <graphic><FontIcon iconLiteral="fth-filter"/></graphic>
+            <tooltip><Tooltip text="Filter by state"/></tooltip>
+        </MenuButton>
+        <Button fx:id="refreshButton" disable="true" styleClass="btn-icon" accessibleText="Refresh devices">
+            <graphic><FontIcon fx:id="refreshIcon" iconLiteral="fth-refresh-cw"/></graphic>
+            <tooltip><Tooltip text="Refresh devices"/></tooltip>
+        </Button>
+        <Button fx:id="pairButton" text="Pair device" disable="true" styleClass="btn-outline" accessibleText="Pair device">
+            <graphic><FontIcon iconLiteral="fth-plus"/></graphic>
+            <tooltip><Tooltip text="Connect a phone over Wi-Fi"/></tooltip>
+        </Button>
+    </HBox>
+    <StackPane VBox.vgrow="ALWAYS" minHeight="0">
+        <ScrollPane fx:id="scroll" fitToWidth="true" hbarPolicy="NEVER" styleClass="edge-to-edge, clear-scroll">
+            <VBox fx:id="rowBox" accessibleRole="LIST_VIEW" accessibleText="Devices"/>
+        </ScrollPane>
+        <VBox fx:id="empty" styleClass="hatched, empty-state">
+            <FontIcon iconLiteral="fth-smartphone"/>
+            <Label fx:id="emptyTitle" text="Looking for devices…" styleClass="row-title"/>
+            <Label text="Connect your phone with USB and turn on USB debugging." wrapText="true"
+                   textAlignment="CENTER" styleClass="row-subtitle"/>
+            <Button fx:id="emptyPair" text="Pair over Wi-Fi" disable="true" styleClass="btn-outline"/>
+        </VBox>
+        <Label fx:id="noMatch" text="No devices match your search or filter." styleClass="row-subtitle"/>
+    </StackPane>
+</VBox>

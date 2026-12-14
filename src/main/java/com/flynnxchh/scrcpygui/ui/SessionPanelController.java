@@ -1,73 +1,100 @@
 package com.flynnxchh.scrcpygui.ui;
 
 import com.flynnxchh.scrcpygui.adb.Device;
-import com.flynnxchh.scrcpygui.adb.DeviceState;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpySession;
+import com.flynnxchh.scrcpygui.settings.Preset;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalInt;
+import javafx.fxml.FXML;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 
-/** The center card: details of the selected device and its scrcpy session status. */
-final class SessionPanelController {
+/** The selected device card: facts, hints, a summary of the settings, and Start/Stop. */
+public class SessionPanelController {
 
     static final String XIAOMI_TIP = "Xiaomi / Redmi / POCO: also turn on \"USB debugging (Security settings)\" "
             + "in Developer options, or the mouse and keyboard won't control the phone.";
 
-    private final Label title;
-    private final Label badge;
-    private final Label model;
-    private final Label serial;
-    private final Label android;
-    private final Label hint;
+    @FXML private VBox card;
+    @FXML private StackPane none;
+    @FXML private Label title;
+    @FXML private StatusText status;
+    @FXML private Label recording;
+    @FXML private Label model;
+    @FXML private Label android;
+    @FXML private Label connection;
+    @FXML private Label serial;
+    @FXML private Label hint;
+    @FXML private Label summary;
+    @FXML private Label summaryCaption;
+    @FXML private Button main;
 
-    SessionPanelController(Label title, Label badge, Label model, Label serial, Label android, Label hint) {
-        this.title = title;
-        this.badge = badge;
-        this.model = model;
-        this.serial = serial;
-        this.android = android;
-        this.hint = hint;
+    void init(Runnable onStartOrStop) {
+        main.setOnAction(e -> onStartOrStop.run());
     }
 
-    /**
-     * @param d  the selected device, or null for none
-     * @param st its session status; shown unless the device itself is unusable and nothing is running
-     */
-    void show(Device d, ScrcpySession.Status st) {
-        badge.getStyleClass().removeIf(c -> c.startsWith("badge-"));
-        if (d == null) {
-            title.setText("No device selected");
-            badge.setText("Idle");
-            model.setText("—");
-            serial.setText("—");
-            android.setText("—");
-            setHint(List.of());
-            return;
-        }
+    void showNone() {
+        card.setVisible(false);
+        none.setVisible(true);
+    }
+
+    /** @param unapplied the settings shown aren't applied yet */
+    void show(Device d, DeviceStatus s, ScrcpySession.Status session, boolean canStart, ScrcpyOptions o, Preset preset,
+              boolean unapplied) {
+        none.setVisible(false);
+        card.setVisible(true);
         title.setText(d.displayName());
-        boolean deviceUnusable = d.state() != DeviceState.DEVICE && !st.state().active();
-        badge.setText(deviceUnusable ? d.state().label() : st.state().label());
-        badge.getStyleClass().add(deviceUnusable ? d.state().badgeClass() : badgeClass(st.state()));
+        status.show(d.serial(), s.tone(), s.text());
         model.setText(d.manufacturer().map(m -> m + " ").orElse("")
                 + d.model().map(m -> m.replace('_', ' ')).orElse("—"));
-        serial.setText(d.serial() + (d.wifi() ? " (Wi-Fi)" : " (USB)"));
         android.setText(androidText(d));
+        connection.setText(d.wifi() ? "Wi-Fi" : "USB");
+        serial.setText(d.serial());
+        setHint(hints(d, session));
+        summary.setText(summary(o));
+        summaryCaption.setText((preset == Preset.CUSTOM ? "Custom" : preset.label() + " preset")
+                + (unapplied ? " · not applied yet" : ""));
 
+        main.setText(s.showStop() ? "Stop" : "Start mirroring");
+        main.getStyleClass().removeAll("btn-primary", "btn-danger-outline");
+        main.getStyleClass().add(s.showStop() ? "btn-danger-outline" : "btn-primary");
+        DeviceRow.setPending(main, s.waiting());
+        main.setDisable(!s.showStop() && !s.waiting() && !canStart);
+    }
+
+    /** @param elapsed e.g. {@code 01:05}; null when the device isn't recording */
+    void showRecording(String elapsed) {
+        recording.setVisible(elapsed != null);
+        recording.setManaged(elapsed != null);
+        recording.setText(elapsed == null ? "" : "Recording " + elapsed);
+    }
+
+    /** {@code 1920 · 60 fps · 8 Mbps}. */
+    static String summary(ScrcpyOptions o) {
+        boolean cameraSize = o.videoSource() == ScrcpyOptions.VideoSource.CAMERA && o.cameraSize().isPresent();
+        String size = cameraSize ? o.cameraSize().get() : o.maxSize() == 0 ? "Native" : String.valueOf(o.maxSize());
+        return size + " · " + (o.maxFps() == 0 ? "Any fps" : o.maxFps() + " fps") + " · " + o.videoBitRateM()
+                + " Mbps";
+    }
+
+    private static List<String> hints(Device d, ScrcpySession.Status session) {
         List<String> hints = new ArrayList<>();
-        if (st.state() == ScrcpySession.State.ERROR) {
-            st.exit().ifPresent(e -> hints.add(e.message()));
-            if (!st.tail().isEmpty()) {
-                hints.add("Last output: " + st.tail().get(st.tail().size() - 1));
+        if (session.state() == ScrcpySession.State.ERROR) {
+            session.exit().ifPresent(e -> hints.add(e.message()));
+            if (!session.tail().isEmpty()) {
+                hints.add("Last output: " + session.tail().getLast());
             }
         }
-        if (d.state() != DeviceState.DEVICE) {
-            d.state().hint().ifPresent(hints::add);
-        }
+        d.state().hint().ifPresent(hints::add);
         if (d.isXiaomiFamily()) {
             hints.add(XIAOMI_TIP);
         }
-        setHint(hints);
+        return hints;
     }
 
     /** {@code 01:05}, or {@code 01:02:03} from one hour on. */
@@ -77,23 +104,12 @@ final class SessionPanelController {
                 : String.format("%02d:%02d", t / 60, t % 60);
     }
 
-    static String badgeClass(ScrcpySession.State s) {
-        return switch (s) {
-            case RUNNING -> "badge-success";
-            case STARTING -> "badge-warning";
-            case ERROR -> "badge-danger";
-            case IDLE, STOPPED -> "badge-neutral";
-        };
-    }
-
     private static String androidText(Device d) {
-        if (d.androidRelease().isPresent() && d.sdkInt().isPresent()) {
-            return d.androidRelease().get() + " (API " + d.sdkInt().getAsInt() + ")";
+        OptionalInt sdk = d.sdkInt();
+        if (d.androidRelease().isPresent()) {
+            return d.androidRelease().get() + (sdk.isPresent() ? " · API " + sdk.getAsInt() : "");
         }
-        if (d.sdkInt().isPresent()) {
-            return "API " + d.sdkInt().getAsInt();
-        }
-        return d.androidRelease().orElse("—");
+        return sdk.isPresent() ? "API " + sdk.getAsInt() : "—";
     }
 
     private void setHint(List<String> lines) {

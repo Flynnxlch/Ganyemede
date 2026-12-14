@@ -30,6 +30,7 @@ public final class ToastHost extends StackPane {
         toast.getStyleClass().add("toast");
         toast.setMaxSize(USE_PREF_SIZE, USE_PREF_SIZE);
         toast.setVisible(false);
+        action.setMinWidth(USE_PREF_SIZE); // a long message is cut, never the link
         StackPane.setAlignment(toast, Pos.BOTTOM_CENTER);
         getChildren().setAll(toast);
         timeout.setOnFinished(e -> fadeTo(0));

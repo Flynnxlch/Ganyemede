@@ -31,129 +31,29 @@
     -fx-padding: 2 10 2 10;
 }
 
+.mono,
 .log-area {
     -fx-font-family: "Consolas", monospace;
-}
-
-/* Device state badges (DeviceState.badgeClass) */
-.status-badge.badge-success {
-    -fx-background-color: -color-success-muted;
+    -fx-font-size: 12px;
 }
 
 .status-badge.badge-warning {
     -fx-background-color: -color-warning-muted;
 }
 
-.status-badge.badge-danger {
-    -fx-background-color: -color-danger-muted;
-}
-
-/* The recording dot: red, readable on the muted badge in both themes. */
-.status-badge.badge-danger .ikonli-font-icon {
-    -fx-icon-color: -color-danger-fg;
-}
-
-.status-badge.badge-neutral {
-    -fx-background-color: -color-neutral-muted;
-}
-
 .device-hint {
     -fx-text-fill: -color-warning-fg;
-    -fx-font-size: 0.9em;
+    -fx-font-size: 12px;
 }
 
 .hint-banner {
     -fx-background-color: -color-warning-subtle;
     -fx-border-color: -color-warning-muted;
     -fx-text-fill: -color-fg-default;
-    -fx-background-radius: 6;
-    -fx-border-radius: 6;
+    -fx-background-radius: 16;
+    -fx-border-radius: 16;
     -fx-padding: 8 12 8 12;
-}
-
-.command-preview {
-    -fx-font-family: "Consolas", monospace;
-    -fx-background-color: -color-bg-subtle;
-    -fx-text-fill: -color-fg-default;
-}
-
-/* Devices dropdown (DeviceMenu), styled like the macOS Wi-Fi menu: rounded sheet, soft shadow, pill rows. */
-.device-menu {
-    -fx-pref-width: 300;
-    -fx-padding: 6;
-    -fx-background-color: -color-bg-overlay;
-    -fx-background-radius: 12;
-    -fx-border-color: -color-border-muted;
-    -fx-border-radius: 12;
-    -fx-effect: dropshadow(gaussian, -color-shadow-default, 24, 0.2, 0, 8);
-}
-
-.device-menu-header {
-    -fx-padding: 6 10 6 10;
-}
-
-.device-menu-section {
-    -fx-text-fill: -color-fg-muted;
-    -fx-font-size: 0.85em;
-    -fx-font-family: "Inter Tabular Medium";
-    -fx-padding: 6 10 2 10;
-}
-
-.device-menu-empty {
-    -fx-padding: 6 10 6 10;
-}
-
-.device-menu-separator {
-    -fx-padding: 4 10 4 10;
-}
-
-.device-menu-item {
-    -fx-background-color: transparent;
-    -fx-border-color: transparent;
-    -fx-background-radius: 6;
-    -fx-padding: 6 8 6 8;
-    -fx-text-fill: -color-fg-default;
-}
-
-.device-menu-item:hover,
-.device-menu-item:focused {
-    -fx-background-color: -color-bg-subtle;
-}
-
-.device-menu-icon {
-    -fx-min-width: 28;
-    -fx-min-height: 28;
-    -fx-max-width: 28;
-    -fx-max-height: 28;
-    -fx-background-color: -color-neutral-muted;
-    -fx-background-radius: 14;
-}
-
-.device-menu-icon .ikonli-font-icon {
-    -fx-icon-color: -color-fg-default;
-    -fx-icon-size: 16;
-}
-
-.device-menu-icon.active {
-    -fx-background-color: -color-accent-emphasis;
-}
-
-.device-menu-icon.active .ikonli-font-icon {
-    -fx-icon-color: -color-fg-emphasis;
-}
-
-.device-menu-check {
-    -fx-icon-color: -color-accent-fg;
-}
-
-.device-menu-item-icon {
-    -fx-min-width: 28;
-    -fx-alignment: center;
-}
-
-/* Settings panel (settings.fxml): a label stacked above its control. */
-.settings-panel .field {
-    -fx-spacing: 4;
+    -fx-font-size: 13px;
 }
 
 .field-hint {
@@ -161,26 +61,7 @@
     -fx-font-size: 0.9em;
 }
 
-/* Video / Audio blocks on the main page. */
-.settings-card {
-    -fx-padding: 12 16 16 16;
-    -fx-background-color: -color-bg-subtle;
-    -fx-background-radius: 8;
-    -fx-border-color: -color-border-muted;
-    -fx-border-radius: 8;
-}
-
-.settings-card .section-title {
-    -fx-padding: 0;
-}
-
-/* Info dropdown (command preview + tool status). */
-.info-menu {
-    -fx-pref-width: 520;
-    -fx-padding: 12;
-}
-
-/* Toolbar icon that needs a look: new warnings in the log, tools not ready. */
+/* Icon that needs a look: new warnings in the log. */
 .button.has-alert .ikonli-font-icon {
     -fx-icon-color: -color-danger-fg;
 }
@@ -234,6 +115,20 @@
     -fx-opacity: 1;
 }
 
+/* Beside a label in a narrow column, without its value text. */
+.stream-grid .tick-meter {
+    -fx-spacing: 0;
+}
+
+.stream-grid .ticks {
+    -fx-spacing: 1;
+}
+
+.stream-grid .tick {
+    -fx-min-height: 12;
+    -fx-max-height: 12;
+}
+
 /* SegmentedControl (§6.3): AtlantaFX's control with the app's tokens, 40 px high. */
 .segmented-control {
     -color-segment-bg: -color-bg-inset;
@@ -285,4 +180,436 @@
     -fx-background-color: -color-bg-inset,
         linear-gradient(from 0px 0px to 6px 6px, repeat, -app-hatch 0%, -app-hatch 14%, transparent 14%, transparent 100%);
     -fx-background-radius: 16;
+}
+
+/* Cards and tiles (§6.1, §6.2). The outline is the lower background layer, so it follows the radius exactly. */
+.card {
+    -fx-padding: 24;
+    -fx-spacing: 16;
+    -fx-background-color: -color-border-default, -color-bg-subtle;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 24, 23;
+}
+
+.tile {
+    -fx-padding: 12 16 12 16;
+    -fx-background-color: -color-bg-inset;
+    -fx-background-radius: 16;
+}
+
+.card-title {
+    -fx-font-family: "Inter Tabular Medium";
+    -fx-font-size: 20px;
+}
+
+.kpi-number {
+    -fx-font-family: "Inter Tabular Medium";
+    -fx-font-size: 24px;
+}
+
+.row-title {
+    -fx-font-family: "Inter Tabular Medium";
+    -fx-font-size: 15px;
+}
+
+.row-subtitle,
+.fact-label {
+    -fx-text-fill: -color-fg-muted;
+    -fx-font-size: 13px;
+}
+
+.fact-value {
+    -fx-font-size: 13px;
+}
+
+.recording-time {
+    -fx-font-family: "Inter Tabular Medium";
+    -fx-font-size: 12px;
+    -fx-text-fill: -color-danger-fg;
+}
+
+.empty-state {
+    -fx-alignment: center;
+    -fx-spacing: 6;
+    -fx-padding: 16;
+}
+
+.empty-state > .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-icon-size: 28;
+}
+
+/* Buttons (§6.4) */
+.btn-primary,
+.btn-outline,
+.btn-danger-outline,
+.btn-icon,
+.btn-plain-icon,
+.rail-item {
+    -fx-effect: none;
+    -fx-cursor: hand;
+    -fx-text-fill: -color-fg-default;
+    -fx-background-color: -color-border-default, -color-bg-subtle;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 999;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 0 18 0 18;
+    -fx-min-height: 40;
+    -fx-max-height: 40;
+}
+
+.btn-outline:hover,
+.btn-icon:hover {
+    -fx-background-color: -app-border-strong, -color-bg-inset;
+}
+
+.btn-primary {
+    -fx-font-family: "Inter Tabular Medium";
+    -fx-text-fill: -app-on-primary;
+    -fx-background-color: -app-primary;
+    -fx-background-insets: 0;
+}
+
+.btn-primary:hover {
+    -fx-opacity: 0.9;
+}
+
+.btn-danger-outline {
+    -fx-font-family: "Inter Tabular Medium";
+    -fx-text-fill: -color-danger-fg;
+    -fx-background-color: -color-danger-muted, -color-bg-subtle;
+}
+
+.btn-danger-outline:hover {
+    -fx-background-color: -color-danger-fg, -color-bg-subtle;
+}
+
+.btn-icon,
+.btn-plain-icon,
+.rail-item {
+    -fx-min-width: 40;
+    -fx-max-width: 40;
+    -fx-padding: 0;
+    -fx-alignment: center;
+}
+
+.btn-primary:armed,
+.btn-outline:armed,
+.btn-danger-outline:armed,
+.btn-icon:armed,
+.rail-item:armed {
+    -fx-scale-x: 0.98;
+    -fx-scale-y: 0.98;
+}
+
+.btn-icon .ikonli-font-icon,
+.btn-plain-icon .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-icon-size: 18;
+}
+
+.btn-outline .ikonli-font-icon {
+    -fx-icon-color: -color-fg-default;
+    -fx-icon-size: 16;
+}
+
+.btn-icon:hover .ikonli-font-icon,
+.btn-plain-icon:hover .ikonli-font-icon,
+.rail-item:hover .ikonli-font-icon {
+    -fx-icon-color: -color-fg-default;
+}
+
+.btn-plain-icon {
+    -fx-background-color: transparent;
+    -fx-min-height: 36;
+    -fx-max-height: 36;
+}
+
+.rail-item {
+    -fx-background-color: transparent;
+    -fx-background-radius: 16;
+    -fx-min-width: 44;
+    -fx-max-width: 44;
+    -fx-min-height: 44;
+    -fx-max-height: 44;
+}
+
+.rail-item .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-icon-size: 22;
+}
+
+.rail-item:active {
+    -fx-background-color: -app-primary;
+}
+
+.rail-item:active .ikonli-font-icon,
+.rail-item:active:hover .ikonli-font-icon {
+    -fx-icon-color: -app-on-primary;
+}
+
+/* A state filter is on, or the next start records. */
+.btn-icon.filtering,
+.record-toggle:selected {
+    -fx-background-color: -color-accent-muted, -color-accent-subtle;
+}
+
+.btn-icon.filtering .ikonli-font-icon {
+    -fx-icon-color: -color-accent-fg;
+}
+
+.record-toggle:selected {
+    -fx-background-color: -color-danger-muted, -color-danger-subtle;
+}
+
+.record-toggle:selected .ikonli-font-icon {
+    -fx-icon-color: -color-danger-fg;
+}
+
+.adb-chip.not-ready {
+    -fx-text-fill: -color-danger-fg;
+}
+
+.button:disabled,
+.menu-button:disabled,
+.toggle-button:disabled,
+.combo-box:disabled {
+    -fx-opacity: 0.4;
+}
+
+.button.pending {
+    -fx-opacity: 0.7;
+    -fx-cursor: default;
+}
+
+.menu-button.no-arrow > .arrow-button {
+    -fx-padding: 0;
+    -fx-min-width: 0;
+    -fx-max-width: 0;
+}
+
+.menu-button.no-arrow > .arrow-button > .arrow {
+    -fx-padding: 0;
+}
+
+.menu-button.no-arrow > .label {
+    -fx-padding: 0;
+    -fx-alignment: center;
+}
+
+.hyperlink,
+.hyperlink:visited {
+    -fx-text-fill: -color-fg-default;
+    -fx-font-size: 13px;
+    -fx-underline: false;
+}
+
+.hyperlink:hover {
+    -fx-underline: true;
+}
+
+.hyperlink .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-icon-size: 14;
+}
+
+/* Device rows (§5.2, §5.3) */
+.device-row {
+    -fx-min-height: 72;
+    -fx-spacing: 12;
+    -fx-alignment: center-left;
+    -fx-padding: 8 12 8 12;
+    -fx-background-color: -color-border-muted, -color-bg-subtle;
+    -fx-background-insets: 0 12 0 12, 0 0 1 0;
+}
+
+.device-row:hover {
+    -fx-background-color: -color-neutral-subtle;
+    -fx-background-insets: 0;
+    -fx-background-radius: 16;
+}
+
+.device-row:selected {
+    -fx-background-color: -color-accent-muted, -color-bg-inset;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 16, 15;
+}
+
+.device-type-tile {
+    -fx-min-width: 44;
+    -fx-max-width: 44;
+    -fx-min-height: 44;
+    -fx-max-height: 44;
+    -fx-background-color: -color-bg-inset;
+    -fx-background-radius: 16;
+}
+
+.device-row:selected .device-type-tile {
+    -fx-background-color: -color-bg-subtle;
+}
+
+.device-type-tile .ikonli-font-icon {
+    -fx-icon-color: -color-fg-default;
+    -fx-icon-size: 20;
+}
+
+.device-type-corner {
+    -fx-padding: 3;
+    -fx-background-color: -color-bg-overlay;
+    -fx-background-radius: 999;
+}
+
+.device-type-tile .device-type-glyph {
+    -fx-icon-color: -color-fg-muted;
+    -fx-icon-size: 10;
+}
+
+.connection-pill {
+    -fx-font-size: 12px;
+    -fx-text-fill: -color-fg-muted;
+    -fx-padding: 2 10 2 10;
+    -fx-background-color: -color-border-default, -color-bg-subtle;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 999;
+}
+
+.session-row {
+    -fx-spacing: 12;
+    -fx-padding: 8 4 8 0;
+    -fx-border-color: -color-border-muted;
+    -fx-border-width: 0 0 1 0;
+}
+
+/* Inputs (§6.5) */
+.combo-box {
+    -fx-background-color: -color-border-default, -color-bg-inset;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 999;
+    -fx-border-color: transparent;
+    -fx-min-height: 36;
+}
+
+.combo-box:hover {
+    -fx-background-color: -app-border-strong, -color-bg-inset;
+}
+
+.pill-search,
+.command-pill {
+    -fx-alignment: center-left;
+    -fx-background-color: -color-border-default, -color-bg-inset;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 999;
+    -fx-min-height: 40;
+    -fx-max-height: 40;
+}
+
+.pill-search {
+    -fx-padding: 0 8 0 16;
+    -fx-spacing: 4;
+}
+
+.command-pill {
+    -fx-padding: 0 4 0 8;
+}
+
+.pill-search .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-icon-size: 16;
+}
+
+/* The pill around the field draws its background and focus ring. */
+.pill-search > .text-field,
+.command-pill > .text-field,
+.pill-search > .text-field:focused,
+.command-pill > .text-field:focused {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.pill-search:focus-within,
+.command-pill:focus-within {
+    -fx-background-color: -color-accent-emphasis, -color-bg-inset;
+    -fx-background-insets: 0, 2;
+}
+
+.clear-scroll,
+.clear-scroll > .viewport {
+    -fx-background-color: transparent;
+}
+
+/* Over the content's edge, so it must stay slim. */
+.clear-scroll > .scroll-bar:vertical {
+    -fx-pref-width: 6;
+    -fx-background-color: transparent;
+}
+
+/* Popups (§6.5, §6.11) */
+.context-menu,
+.combo-box-popup > .list-view {
+    -fx-background-color: -color-border-default, -color-bg-overlay;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 16, 15;
+    -fx-border-color: transparent;
+    -fx-padding: 6;
+    -fx-effect: dropshadow(gaussian, -color-shadow-default, 24, 0.2, 0, 8);
+}
+
+.context-menu .menu-item,
+.combo-box-popup .list-cell {
+    -fx-min-height: 36;
+    -fx-background-color: transparent;
+    -fx-background-radius: 10;
+    -fx-border-color: transparent;
+}
+
+.context-menu .menu-item:focused,
+.combo-box-popup .list-cell:filled:hover {
+    -fx-background-color: -color-neutral-subtle;
+}
+
+.combo-box-popup .list-cell:filled:selected {
+    -fx-background-color: -color-accent-subtle;
+    -fx-text-fill: -color-fg-default;
+}
+
+.tooltip {
+    -fx-font-size: 12px;
+    -fx-text-fill: -color-fg-default;
+    -fx-background-color: -color-border-default, -color-bg-overlay;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 8, 7;
+    -fx-opacity: 1;
+    -fx-show-delay: 400ms;
+}
+
+/* Keyboard focus: a 2 px accent ring. Last, so it wins over hover and selection. */
+.btn-outline:focus-visible,
+.btn-icon:focus-visible,
+.btn-danger-outline:focus-visible,
+.combo-box:focus-visible,
+.device-row:focus-visible {
+    -fx-background-color: -color-accent-emphasis, -color-bg-inset;
+    -fx-background-insets: 0, 2;
+    -fx-background-radius: 999;
+}
+
+.device-row:focus-visible {
+    -fx-background-radius: 16, 14;
+}
+
+.btn-primary:focus-visible,
+.rail-item:active:focus-visible {
+    -fx-background-color: -color-accent-emphasis, -color-bg-subtle, -app-primary;
+    -fx-background-insets: 0, 2, 4;
+}
+
+.btn-plain-icon:focus-visible,
+.rail-item:focus-visible {
+    -fx-background-color: -color-accent-emphasis, -color-bg-subtle;
+    -fx-background-insets: 0, 2;
+}
+
+.rail-item:focus-visible {
+    -fx-background-radius: 16, 14, 12;
 }

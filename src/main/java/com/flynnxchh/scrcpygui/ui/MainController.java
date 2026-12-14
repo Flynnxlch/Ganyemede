@@ -1,6 +1,5 @@
 package com.flynnxchh.scrcpygui.ui;
 
-import atlantafx.base.theme.Styles;
 import com.flynnxchh.scrcpygui.adb.AdbException;
 import com.flynnxchh.scrcpygui.adb.AdbKeyEvent;
 import com.flynnxchh.scrcpygui.adb.AdbService;
@@ -10,18 +9,23 @@ import com.flynnxchh.scrcpygui.adb.DeviceWatcher;
 import com.flynnxchh.scrcpygui.scrcpy.CapabilitiesService;
 import com.flynnxchh.scrcpygui.scrcpy.DeviceCapabilities;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyCommandBuilder;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyExitCode;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyLauncher;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyLauncher.HistoryEntry;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpySession;
 import com.flynnxchh.scrcpygui.settings.AppConfig;
 import com.flynnxchh.scrcpygui.settings.SettingsStore;
+import com.flynnxchh.scrcpygui.settings.Theme;
+import com.flynnxchh.scrcpygui.ui.DeviceStatus.Pending;
 import com.flynnxchh.scrcpygui.util.MediaFileNames;
 import com.flynnxchh.scrcpygui.util.ToolValidator;
 import java.io.UncheckedIOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -29,208 +33,151 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
+import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
+import javafx.css.PseudoClass;
 import javafx.fxml.FXML;
-import javafx.scene.control.Alert;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
-import javafx.scene.control.Hyperlink;
-import javafx.scene.control.ToggleButton;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListView;
-import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
-import javafx.scene.control.ScrollPane;
-import javafx.scene.control.TextArea;
-import javafx.scene.control.Tooltip;
+import javafx.scene.control.TextField;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
-import javafx.geometry.Bounds;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.VBox;
-import javafx.stage.Popup;
+import javafx.scene.layout.StackPane;
 import org.kordamp.ikonli.javafx.FontIcon;
 
-/** Wiring for main.fxml only; logic lives in services (CLAUDE.md §12). */
+/**
+ * The app shell: navigation, plus the state and device actions the cards share. Every action shows its result at
+ * once and runs on a virtual thread (DESIGN-GUI.md §3.6). Each card has its own controller.
+ */
 public class MainController {
 
-    @FXML private Button refreshButton;
-    @FXML private Button devicesButton;
-    @FXML private Button hideDevicesButton;
-    @FXML private VBox devicePane;
-    @FXML private MenuButton settingsMenu;
-    @FXML private MenuItem toolPathsItem;
-    @FXML private MenuItem saveFoldersItem;
-    @FXML private Button themeButton;
-    @FXML private ListView<Device> deviceList;
-    @FXML private Label sessionTitle;
-    @FXML private Label sessionBadge;
-    @FXML private Label modelValue;
-    @FXML private Label serialValue;
-    @FXML private Label androidValue;
-    @FXML private Label sessionHint;
-    @FXML private Label toolStatus;
-    @FXML private Button startButton;
-    @FXML private Button stopButton;
-    @FXML private TextArea commandPreview;
-    @FXML private Button copyCommandButton;
-    @FXML private LogPanel logPanel;
-    @FXML private Button settingsToggle;
-    @FXML private FontIcon settingsToggleIcon;
-    @FXML private Tooltip settingsToggleTip;
-    @FXML private ScrollPane settingsPane;
-    @FXML private SettingsPanelController settingsController; // from <fx:include fx:id="settings">
-    @FXML private Button infoButton;
-    @FXML private VBox infoBox;
-    @FXML private Button logsButton;
-    @FXML private FontIcon logsIcon;
-    @FXML private Tooltip logsTip;
-    @FXML private ScrollPane mainPage;
-    @FXML private VBox mainContent;
-    @FXML private HBox rightPane;
-    @FXML private Label recordingBadge;
-    @FXML private ToggleButton recordToggle;
-    @FXML private Tooltip recordTip;
-    @FXML private HBox quickActions;
-    @FXML private Button keyBack;
-    @FXML private Button keyHome;
-    @FXML private Button keyRecents;
-    @FXML private Button keyVolumeDown;
-    @FXML private Button keyVolumeUp;
-    @FXML private Button keyWake;
-    @FXML private Button keyPower;
-    @FXML private Button screenshotButton;
-    @FXML private HBox shotRow;
-    @FXML private Label shotLabel;
-    @FXML private Hyperlink openShotFolder;
+    /** How long a failed action shows "Error" before the device's real status returns. */
+    private static final javafx.util.Duration ROLLBACK = javafx.util.Duration.millis(1400);
+    /** Below this window height the cards use the tighter paddings in layout.css. */
+    private static final double COMPACT_HEIGHT = 720;
+    private static final PseudoClass COMPACT = PseudoClass.getPseudoClass("compact");
+    private static final PseudoClass ACTIVE = PseudoClass.getPseudoClass("active");
+    private static final Pattern ADB_VERSION = Pattern.compile("(?m)^Version ([\\d.]+)");
 
-    private DevicePanelController devicePanel;
-    private SessionPanelController session;
+    @FXML private StackPane root;
+    @FXML private Button navDevices;
+    @FXML private Button navLogs;
+    @FXML private Button navSettings;
+    @FXML private Label pageTitle;
+    @FXML private HBox searchBox;
+    @FXML private TextField search;
+    @FXML private Button adbChip;
+    @FXML private Button themeButton;
+    @FXML private FontIcon themeIcon;
+    @FXML private Node devicesPage;
+    @FXML private Node settings;
+    @FXML private LogPanel logPanel;
+    @FXML private ToastHost toasts;
+    // One per <fx:include>: the include's fx:id + "Controller".
+    @FXML private DevicePanelController devicesController;
+    @FXML private SessionPanelController selectedController;
+    @FXML private QuickActionsController quickController;
+    @FXML private StreamCardController streamController;
+    @FXML private RecentSessionsController recentController;
+    @FXML private SettingsPanelController settingsController;
+
     private ScrcpyLauncher launcher; // null while the tools aren't valid
-    private Runnable addDevice; // Wi-Fi dialog; null while the tools aren't valid
-    private final DeviceMenu deviceMenu = new DeviceMenu();
+    private AdbService adb; // same
+    private CapabilitiesService capabilities; // same
+    private Runnable refreshDevices; // same
     private SettingsStore store; // set by init()
     private AppConfig config; // set by init()
-    private AdbService adb; // null while the tools aren't valid
-    /** Serials whose next Start records (the Record toggle); not saved, a recording is a per-session choice. */
+    /** Actions the user started that haven't finished, per serial: shown instead of the real status. */
+    private final Map<String, Pending> pending = new HashMap<>();
+    /** Failures still shown as "Error", per serial; the timer ends it. */
+    private final Map<String, PauseTransition> failed = new HashMap<>();
+    /** Serials whose next start records (the Record toggle); not saved, a recording is a per-session choice. */
     private final Set<String> recordArmed = new HashSet<>();
-    private final Timeline recordingClock = new Timeline(
-            new KeyFrame(javafx.util.Duration.seconds(1), e -> showRecordingTime()));
-    private CapabilitiesService capabilities; // null while the tools aren't valid
+    private boolean shooting; // one screenshot at a time; a PNG can take a few seconds
+    /** Durations and the recording time; ticks only while a session is active. */
+    private final Timeline clock = new Timeline(new KeyFrame(javafx.util.Duration.seconds(1), e -> showTimes()));
     private String loadedSerial; // whose settings the panel shows; Apply saves to this serial only
     private SettingsStore.Saved applied = SettingsStore.Saved.DEFAULTS; // what's saved for loadedSerial
     /** Edits not applied yet, per serial, so switching to another phone and back doesn't lose them. */
     private final Map<String, SettingsStore.Saved> unapplied = new HashMap<>();
-    private final Popup infoMenu = new Popup();
-    private boolean devicePaneWasShown; // restored when leaving the Logs page
     private boolean syncing; // re-entrancy guard for syncSettings()
     private final Set<String> fetching = ConcurrentHashMap.newKeySet(); // capability queries in flight
 
     /** Called by FXMLLoader once the @FXML fields are injected. */
     @FXML
     private void initialize() {
-        devicePanel = new DevicePanelController(deviceList, s -> status(s).state());
-        session = new SessionPanelController(sessionTitle, sessionBadge, modelValue,
-                serialValue, androidValue, sessionHint);
-        devicePanel.selected().addListener((obs, old, now) -> refreshSession());
-        startButton.setOnAction(e -> start());
-        stopButton.setOnAction(e -> stop());
-        recordingClock.setCycleCount(Animation.INDEFINITE);
-        recordToggle.setOnAction(e -> {
-            Device d = devicePanel.selected().get();
-            if (d != null) {
-                if (recordToggle.isSelected()) {
-                    recordArmed.add(d.serial());
-                } else {
-                    recordArmed.remove(d.serial());
-                }
+        clock.setCycleCount(Animation.INDEFINITE);
+        root.heightProperty().addListener((o, a, h) ->
+                root.pseudoClassStateChanged(COMPACT, h.doubleValue() < COMPACT_HEIGHT));
+        navDevices.setOnAction(e -> showPage(navDevices, devicesPage));
+        navLogs.setOnAction(e -> showPage(navLogs, logPanel));
+        navSettings.setOnAction(e -> showPage(navSettings, settings));
+        logPanel.unseenProblemsProperty().addListener((o, a, unseen) -> alert(navLogs, unseen));
+        search.textProperty().addListener((o, a, text) -> devicesController.setQuery(text));
+
+        devicesController.init(new DeviceRow.Actions(selecting(this::startOrStop), selecting(d -> navSettings.fire()),
+                this::moreActions), this::statusOf, this::canStart);
+        devicesController.selected().addListener((o, old, now) -> refresh());
+        selectedController.init(onSelected(this::startOrStop));
+        quickController.init(key -> onSelected(d -> sendKey(d, key)).run(), onSelected(this::takeScreenshot),
+                armed -> onSelected(d -> arm(d, armed)).run(), onSelected(this::copyCommand));
+        streamController.init(settingsController, navSettings::fire);
+        recentController.init(navLogs::fire);
+        settingsController.setOnApply(onSelected(d -> {
+            if (saveSettings()) {
+                restartIfRunning(d);
             }
-            refreshSession();
-        });
-        Map.of(keyBack, AdbKeyEvent.BACK, keyHome, AdbKeyEvent.HOME, keyRecents, AdbKeyEvent.RECENTS,
-                keyVolumeDown, AdbKeyEvent.VOLUME_DOWN, keyVolumeUp, AdbKeyEvent.VOLUME_UP,
-                keyWake, AdbKeyEvent.WAKE, keyPower, AdbKeyEvent.POWER)
-                .forEach((button, key) -> button.setOnAction(e -> sendKey(key)));
-        screenshotButton.setOnAction(e -> takeScreenshot());
-        openShotFolder.setOnAction(e -> Dialogs.openFolder(config.effectiveScreenshotDir(), logPanel));
-        mainContent.getChildren().add(settingsController.streamPane());
-        settingsPane.setContent(settingsController.windowPane());
-        settingsController.setOnApply(this::apply);
-        settingsController.setOnBehaviour(this::applyBehaviour);
-        settingsController.setOnEdited(this::refreshSession); // a preset-only change must update Apply too
-        settingsController.optionsProperty().addListener((o, a, b) -> refreshSession());
-        settingsController.setOnRefreshCapabilities(() -> {
-            Device d = devicePanel.selected().get();
-            if (d != null && capabilities != null) {
-                fetchCapabilities(d, true);
-            }
-        });
-        copyCommandButton.setOnAction(e -> {
-            ClipboardContent c = new ClipboardContent();
-            c.putString(commandPreview.getText());
-            Clipboard.getSystemClipboard().setContent(c);
-            logPanel.ok("Command copied.");
-        });
-        devicesButton.setOnAction(e -> deviceMenu.show(devicesButton, devicePanel.devices(),
-                devicePanel.selected().get(), s -> status(s).state(), devicePane.isVisible(),
-                new DeviceMenu.Actions(devicePanel::select, addDevice,
-                        () -> showDeviceList(!devicePane.isVisible()))));
-        hideDevicesButton.setOnAction(e -> showDeviceList(false));
-        infoMenu.setAutoHide(true);
-        infoMenu.setHideOnEscape(true);
-        infoMenu.getContent().add(infoBox);
-        infoButton.setOnAction(e -> {
-            Bounds b = infoButton.localToScreen(infoButton.getBoundsInLocal());
-            infoMenu.show(infoButton, b.getMinX(), b.getMaxY() + 4);
-        });
-        logsButton.setOnAction(e -> showLogs(!logPanel.isVisible()));
-        logPanel.unseenProblemsProperty().addListener((o, a, unseen) -> alert(logsButton, unseen));
-        settingsToggle.setOnAction(e -> {
-            boolean show = !settingsPane.isVisible();
-            settingsPane.setVisible(show);
-            settingsPane.setManaged(show); // unmanaged = takes no width, so the center gets the space
-            settingsToggleIcon.setIconLiteral(show ? "fth-chevron-right" : "fth-chevron-left");
-            String text = show ? "Hide window settings" : "Show window settings";
-            settingsToggleTip.setText(text);
-            settingsToggle.setAccessibleText(text);
-        });
-        refreshSession();
+        }));
+        settingsController.setOnBehaviour(onSelected(this::applyBehaviour));
+        settingsController.setOnEdited(this::refresh); // a preset-only change must update Apply too
+        settingsController.optionsProperty().addListener((o, a, b) -> refresh());
+        settingsController.setOnRefreshCapabilities(onSelected(d -> fetchCapabilities(d, true)));
+        navDevices.fire();
+        refresh();
     }
 
     public void init(Runnable onToolPaths, Runnable onSaveFolders, Runnable onToggleTheme,
                      SettingsStore settingsStore, AppConfig appConfig) {
         store = settingsStore;
         config = appConfig;
-        toolPathsItem.setOnAction(e -> onToolPaths.run());
-        saveFoldersItem.setOnAction(e -> onSaveFolders.run());
-        themeButton.setOnAction(e -> onToggleTheme.run());
+        settingsController.setAppActions(onToolPaths, onSaveFolders);
+        adbChip.setOnAction(e -> onToolPaths.run());
+        themeButton.setOnAction(e -> {
+            onToggleTheme.run();
+            showThemeIcon();
+        });
+        showThemeIcon();
     }
 
-    /** Enables Refresh and "Add device" once the tools are valid. Call on the FX thread. */
+    /** Enables Refresh and "Pair device" once the tools are valid. Call on the FX thread. */
     public void attachAdb(AdbService adb, DeviceWatcher watcher, AppConfig config) {
         this.adb = adb;
-        refreshButton.setOnAction(e -> {
-            logPanel.info("Refreshing devices…");
+        refreshDevices = watcher::refreshNow;
+        devicesController.setAdbActions(() -> {
+            toasts.show("Refreshing devices");
             watcher.refreshNow();
-        });
-        addDevice = () -> new WifiDialog(adb, config, logPanel, watcher::refreshNow)
-                .show(devicesButton.getScene().getWindow(), devicePanel.liveDevices());
-        refreshButton.setDisable(false);
-        refreshSession();
+        }, () -> new WifiDialog(adb, config, logPanel, watcher::refreshNow)
+                .show(root.getScene().getWindow(), devicesController.liveDevices()));
+        refresh();
     }
 
     /** Tools are not usable: disable adb and scrcpy actions and empty the list. Call on the FX thread. */
     public void detachAdb() {
-        refreshButton.setDisable(true);
-        addDevice = null;
         adb = null;
         launcher = null;
         capabilities = null;
-        devicePanel.setDevices(List.of());
-        refreshSession();
+        refreshDevices = null;
+        devicesController.setAdbActions(null, null);
+        showDevices(List.of());
     }
 
     /**
@@ -240,40 +187,49 @@ public class MainController {
     public void attachLauncher(ScrcpyLauncher l, CapabilitiesService caps) {
         launcher = l;
         capabilities = caps;
-        refreshSession();
+        refresh();
     }
 
     /** Receives each changed list from {@link DeviceWatcher}. Call on the FX thread. */
     public void showDevices(List<Device> devices) {
-        devicePanel.setDevices(devices);
-        refreshSession(); // the selected device's state may have changed without the selection changing
+        devicesController.setDevices(devices);
+        refresh(); // a device's state may have changed without the selection changing
     }
 
     /** A session changed state ({@link ScrcpyLauncher} listener). Call on the FX thread. */
     public void onSessionStatus(String serial, ScrcpySession.Status st) {
-        devicePanel.refreshCells();
-        refreshSession();
-    }
-
-    /** Logs replace the whole page (main page, side panels); the Logs button becomes "Back". */
-    private void showLogs(boolean show) {
-        if (show) {
-            devicePaneWasShown = devicePane.isVisible();
-            showDeviceList(false);
-        } else {
-            showDeviceList(devicePaneWasShown);
+        // A restart also reports the old session's end; only the serial's current session counts.
+        if (st == status(serial)) {
+            String name = deviceName(serial);
+            switch (st.state()) {
+                case RUNNING -> toasts.show("Mirroring " + name);
+                case STOPPED -> toasts.show("Stopped mirroring " + name);
+                case ERROR -> fail(serial, st.exit().filter(x -> x == ScrcpyExitCode.DEVICE_DISCONNECTED).isPresent()
+                        ? name + " disconnected" : "scrcpy failed on " + name); // the card shows the reason
+                default -> { }
+            }
         }
-        logPanel.setVisible(show);
-        mainPage.setVisible(!show);
-        rightPane.setVisible(!show);
-        rightPane.setManaged(!show);
-        logsIcon.setIconLiteral(show ? "fth-arrow-left" : "fth-file-text");
-        String text = show ? "Back to main page" : "Logs";
-        logsTip.setText(text);
-        logsButton.setAccessibleText(text);
+        refresh();
     }
 
-    /** Colors a toolbar icon to say "look here" (new warnings, tools not ready). */
+    private String deviceName(String serial) {
+        return devicesController.liveDevices().stream().filter(d -> d.serial().equals(serial)).findFirst()
+                .map(Device::displayName).orElse(serial);
+    }
+
+    private void showPage(Button nav, Node page) {
+        for (Node p : List.of(devicesPage, settings, logPanel)) {
+            p.setVisible(p == page);
+        }
+        for (Button b : List.of(navDevices, navLogs, navSettings)) {
+            b.pseudoClassStateChanged(ACTIVE, b == nav);
+            b.setAccessibleText(b.getTooltip().getText() + (b == nav ? ", current page" : ""));
+        }
+        pageTitle.setText(nav.getTooltip().getText());
+        searchBox.setVisible(page == devicesPage); // it only filters the device list
+    }
+
+    /** Colors an icon to say "look here" (new warnings in the log). */
     private static void alert(Button b, boolean on) {
         b.getStyleClass().remove("has-alert");
         if (on) {
@@ -281,45 +237,96 @@ public class MainController {
         }
     }
 
-    /** The full device list on the left; hidden by default, the toolbar menu shows a compact view. */
-    private void showDeviceList(boolean show) {
-        devicePane.setVisible(show);
-        devicePane.setManaged(show);
+    private void showThemeIcon() {
+        themeIcon.setIconLiteral(config.theme() == Theme.DARK ? "fth-sun" : "fth-moon");
+    }
+
+    /** Runs {@code action} with the selected device, if there is one. */
+    private Runnable onSelected(Consumer<Device> action) {
+        return () -> {
+            Device d = devicesController.selected().get();
+            if (d != null) {
+                action.accept(d);
+            }
+        };
+    }
+
+    /** A row's action selects its device first, so the settings in use are always that device's. */
+    private Consumer<Device> selecting(Consumer<Device> action) {
+        return d -> {
+            devicesController.select(d);
+            action.accept(d);
+        };
     }
 
     private ScrcpySession.Status status(String serial) {
         return launcher == null ? ScrcpySession.Status.IDLE : launcher.status(serial);
     }
 
-    /** Card, buttons, settings panel and preview for the selected device. */
-    private void refreshSession() {
-        Device d = devicePanel.selected().get();
+    private DeviceStatus statusOf(Device d) {
+        return DeviceStatus.of(d, status(d.serial()).state(), pending.get(d.serial()), failed.containsKey(d.serial()));
+    }
+
+    private boolean canStart(Device d) {
+        return launcher != null && d.state() == DeviceState.DEVICE;
+    }
+
+    private boolean canAdb(Device d) {
+        return adb != null && d.state() == DeviceState.DEVICE;
+    }
+
+    /** scrcpy is up, or an action on the device is under way. */
+    private boolean busy(Device d) {
+        return pending.containsKey(d.serial()) || status(d.serial()).state().active();
+    }
+
+    /** Brings every card up to date. Only changed nodes are touched, so it's cheap to call for any change. */
+    private void refresh() {
+        Device d = devicesController.selected().get();
         syncSettings(d);
-        ScrcpySession.Status st = d == null ? ScrcpySession.Status.IDLE : status(d.serial());
-        session.show(d, st);
-        boolean ready = launcher != null && d != null && d.state() == DeviceState.DEVICE;
-        startButton.setDisable(!ready || st.state() == ScrcpySession.State.STARTING);
-        stopButton.setDisable(launcher == null || d == null || !st.state().active());
+        devicesController.refresh();
         settingsController.setApplyState(hasUnappliedChanges(), loadedSerial != null);
-        settingsController.setRefreshCapabilitiesEnabled(ready && capabilities != null);
-        boolean canAdb = adb != null && d != null && d.state() == DeviceState.DEVICE;
-        quickActions.setDisable(!canAdb);
-        // Option A: recording is chosen per launch, so it can't change while scrcpy runs.
-        boolean active = st.state().active();
-        recordToggle.setDisable(d == null || active);
-        recordToggle.setSelected(d != null && recordArmed.contains(d.serial()));
-        recordTip.setText(active ? "Stop mirroring to turn recording on or off"
-                : "Record to a file when you press Start");
-        settingsController.setRecordArmed(recordToggle.isSelected());
-        settingsController.setBehaviourLock(st.state() == ScrcpySession.State.STARTING,
-                active && recordToggle.isSelected());
-        if (d != null && shotRow.getUserData() != null && !d.serial().equals(shotRow.getUserData())) {
-            showShotRow(null, null); // the last screenshot belongs to another device
+        settingsController.setDeviceName(d == null ? null : d.displayName());
+        settingsController.setRefreshCapabilitiesEnabled(d != null && canStart(d) && capabilities != null);
+        boolean armed = d != null && recordArmed.contains(d.serial());
+        settingsController.setRecordArmed(armed);
+        if (d == null) {
+            selectedController.showNone();
+            quickController.update(false, false, false, false, "");
+            settingsController.setBehaviourLock(false, false);
+        } else {
+            DeviceStatus s = statusOf(d);
+            ScrcpyOptions shown = settingsController.optionsProperty().get();
+            selectedController.show(d, s, status(d.serial()), canStart(d), DeviceCapabilities.gate(shown, d),
+                    settingsController.preset(), hasUnappliedChanges());
+            quickController.update(canAdb(d), shooting, armed, !busy(d), command(d));
+            settingsController.setBehaviourLock(s.waiting(), busy(d) && armed);
         }
-        showRecordingTime();
-        boolean preview = launcher != null && d != null;
-        commandPreview.setText(preview ? ScrcpyCommandBuilder.preview(launcher.command(d, options(d, settingsController.optionsProperty().get()))) : "");
-        copyCommandButton.setDisable(!preview);
+        showTimes();
+    }
+
+    private String command(Device d) {
+        return launcher == null ? "" : ScrcpyCommandBuilder.preview(launcher.command(d,
+                options(d, settingsController.optionsProperty().get())));
+    }
+
+    /** Recent sessions and the recording time; the clock only ticks while there is something to count. */
+    private void showTimes() {
+        List<HistoryEntry> history = launcher == null ? List.of() : launcher.history();
+        recentController.show(history);
+        Device d = devicesController.selected().get();
+        selectedController.showRecording(d == null || launcher == null ? null : launcher.recording(d.serial())
+                .map(r -> SessionPanelController.elapsed(Duration.between(r.since(), Instant.now()))).orElse(null));
+        if (history.stream().noneMatch(h -> h.endedAt().isEmpty())) {
+            clock.stop();
+        } else if (clock.getStatus() != Animation.Status.RUNNING) {
+            clock.play();
+        }
+    }
+
+    /** Stops the clock; called when the window closes. */
+    public void stopTimers() {
+        clock.stop();
     }
 
     /** {@code wanted}, minus what the device can't do (§10: Android version, USB-only input), plus the record file if armed. */
@@ -334,78 +341,191 @@ public class MainController {
         return o.toBuilder().record(file, o.recordFormat(), o.recordWithoutWindow()).build();
     }
 
-    /** The recording badge for the selected device; the clock only ticks while there is something to show. */
-    private void showRecordingTime() {
-        Device d = devicePanel.selected().get();
+    /**
+     * Shows {@code p} for the device now and runs {@code work} on a virtual thread. The real status returns once the
+     * work is done; a failed one has reported itself by then.
+     */
+    private void run(Device d, Pending p, Runnable work) {
+        PauseTransition rollback = failed.remove(d.serial());
+        if (rollback != null) {
+            rollback.stop();
+        }
+        pending.put(d.serial(), p);
+        refresh();
+        Thread.ofVirtual().start(() -> {
+            try {
+                work.run();
+            } finally {
+                Platform.runLater(() -> {
+                    pending.remove(d.serial());
+                    refresh();
+                });
+            }
+        });
+    }
+
+    /** Shows "Error" on the device for a moment, with a toast saying why. FX thread. */
+    private void fail(String serial, String message) {
+        PauseTransition rollback = new PauseTransition(ROLLBACK);
+        rollback.setOnFinished(e -> {
+            failed.remove(serial, rollback);
+            refresh();
+        });
+        PauseTransition before = failed.put(serial, rollback);
+        if (before != null) {
+            before.stop();
+        }
+        pending.remove(serial);
+        rollback.play();
+        toasts.show(message, "Open logs", navLogs::fire);
+        refresh();
+    }
+
+    private void startOrStop(Device d) {
         ScrcpyLauncher l = launcher;
-        var rec = d == null || l == null ? java.util.Optional.<ScrcpySession.Recording>empty()
-                : l.recording(d.serial());
-        recordingBadge.setVisible(rec.isPresent());
-        recordingBadge.setManaged(rec.isPresent());
-        if (rec.isEmpty()) {
-            recordingClock.stop();
+        DeviceStatus s = statusOf(d);
+        if (l == null || s.waiting()) {
             return;
         }
-        String time = SessionPanelController.elapsed(java.time.Duration.between(rec.get().since(), Instant.now()));
-        recordingBadge.setText("Recording " + time);
-        recordingBadge.setAccessibleText("Recording, " + time + " elapsed, to " + rec.get().file());
-        if (recordingClock.getStatus() != Animation.Status.RUNNING) {
-            recordingClock.play();
+        if (s.showStop()) {
+            run(d, Pending.STOPPING, () -> {
+                l.stop(d.serial());
+                if (l.isRunning(d.serial())) {
+                    Platform.runLater(() -> fail(d.serial(), "scrcpy didn't stop. Try again."));
+                }
+            });
+            return;
         }
+        if (!canStart(d)) {
+            return;
+        }
+        if (hasUnappliedChanges()) {
+            saveSettings(); // Start uses what the panel shows, so keep it (a failed save is only a warning)
+        }
+        ScrcpyOptions o = options(d, settingsController.optionsProperty().get());
+        run(d, Pending.STARTING, () -> l.start(d, o));
     }
 
-    /** Stops the recording clock; called when the window closes. */
-    public void stopTimers() {
-        recordingClock.stop();
+    private List<MenuItem> moreActions(Device d) {
+        devicesController.select(d);
+        boolean armed = recordArmed.contains(d.serial());
+        List<MenuItem> items = new ArrayList<>(List.of(
+                item("Take screenshot", !canAdb(d) || shooting, () -> takeScreenshot(d)),
+                item(armed ? "Don't record the next start" : "Record the next start", busy(d), () -> arm(d, !armed)),
+                item("Copy serial", false, () -> copy(d.serial(), "Serial copied")),
+                item("Copy command", launcher == null, () -> copyCommand(d)),
+                item("Refresh capabilities", capabilities == null || !canStart(d), () -> fetchCapabilities(d, true))));
+        if (d.wifi()) {
+            items.add(item("Disconnect", adb == null || busy(d), () -> disconnect(d)));
+        }
+        return items;
     }
 
-    private void sendKey(AdbKeyEvent key) {
-        Device d = devicePanel.selected().get();
+    private static MenuItem item(String text, boolean disabled, Runnable action) {
+        MenuItem i = new MenuItem(text);
+        i.setDisable(disabled);
+        i.setOnAction(e -> action.run());
+        return i;
+    }
+
+    private void arm(Device d, boolean armed) {
+        if (armed) {
+            recordArmed.add(d.serial());
+        } else {
+            recordArmed.remove(d.serial());
+        }
+        refresh();
+    }
+
+    private void copyCommand(Device d) {
+        copy(command(d), "Command copied");
+    }
+
+    private void copy(String text, String toast) {
+        ClipboardContent c = new ClipboardContent();
+        c.putString(text);
+        Clipboard.getSystemClipboard().setContent(c);
+        toasts.show(toast);
+    }
+
+    /** Like the Wi-Fi dialog's Disconnect: the address is forgotten too, so the app doesn't reconnect to it. */
+    private void disconnect(Device d) {
         AdbService a = adb;
-        if (d == null || a == null) {
+        Runnable refreshNow = refreshDevices;
+        if (a == null) {
+            return;
+        }
+        run(d, Pending.DISCONNECTING, () -> {
+            try {
+                a.disconnectWifi(d.serial());
+                refreshNow.run();
+                Platform.runLater(() -> {
+                    config.forgetWifiAddress(d.serial());
+                    try {
+                        config.save();
+                    } catch (UncheckedIOException e) {
+                        logPanel.warn("Could not forget " + d.serial() + ": " + e.getMessage());
+                    }
+                    logPanel.ok("Disconnected " + d.serial());
+                    toasts.show("Disconnected " + d.displayName());
+                });
+                Thread.sleep(1000); // keeps "Disconnecting" up until the next poll drops the row
+            } catch (AdbException e) {
+                logPanel.error("[" + d.serial() + "] " + e.getMessage());
+                Platform.runLater(() -> fail(d.serial(), "Could not disconnect " + d.displayName()));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+    }
+
+    private void sendKey(Device d, AdbKeyEvent key) {
+        AdbService a = adb;
+        if (a == null) {
             return;
         }
         Thread.ofVirtual().start(() -> {
             try {
                 a.sendKeyEvent(d.serial(), key);
             } catch (AdbException e) {
-                logPanel.error("[" + d.serial() + "] " + e.getMessage());
+                reportFailure(d, "The phone didn't get that key", e);
             }
         });
     }
 
-    private void takeScreenshot() {
-        Device d = devicePanel.selected().get();
+    private void takeScreenshot(Device d) {
         AdbService a = adb;
-        if (d == null || a == null) {
+        if (a == null || shooting) {
             return;
         }
         Path dir = config.effectiveScreenshotDir();
-        screenshotButton.setDisable(true); // one at a time; a PNG can take a few seconds
+        shooting = true;
+        toasts.show("Taking a screenshot");
+        refresh();
         Thread.ofVirtual().start(() -> {
             try {
                 Path file = a.captureScreenshot(d, dir);
                 logPanel.ok("[" + d.serial() + "] Screenshot saved: " + file);
-                Platform.runLater(() -> showShotRow(d.serial(), "Saved " + file.getFileName()));
+                toasts.show("Saved " + file.getFileName(), "Open folder", () -> Dialogs.openFolder(dir, logPanel));
             } catch (AdbException e) {
-                logPanel.error("[" + d.serial() + "] " + e.getMessage());
+                reportFailure(d, "Could not take a screenshot", e);
             } finally {
-                Platform.runLater(() -> screenshotButton.setDisable(false));
+                Platform.runLater(() -> {
+                    shooting = false;
+                    refresh();
+                });
             }
         });
     }
 
-    /** @param serial whose screenshot it is, or null to hide the row */
-    private void showShotRow(String serial, String text) {
-        shotRow.setUserData(serial);
-        shotRow.setVisible(serial != null);
-        shotRow.setManaged(serial != null);
-        shotLabel.setText(text == null ? "" : text);
+    private void reportFailure(Device d, String what, AdbException e) {
+        logPanel.error("[" + d.serial() + "] " + e.getMessage());
+        toasts.show(what, "Open logs", navLogs::fire);
     }
 
     /** The Save folders dialog changed a folder: the record path in the preview follows it. */
     public void mediaFoldersChanged() {
-        refreshSession();
+        refresh();
     }
 
     /**
@@ -414,7 +534,7 @@ public class MainController {
      */
     private void syncSettings(Device d) {
         if (syncing) {
-            return; // load()/setCapabilities() below fire refreshSession(), which would come back here
+            return; // load()/setCapabilities() below fire refresh(), which would come back here
         }
         syncing = true;
         try {
@@ -458,7 +578,7 @@ public class MainController {
             try {
                 DeviceCapabilities c = refresh ? caps.refresh(d) : caps.get(d);
                 Platform.runLater(() -> {
-                    Device now = devicePanel.selected().get();
+                    Device now = devicesController.selected().get();
                     if (now != null && now.serial().equals(d.serial())) { // the user may have moved on
                         settingsController.setCapabilities(c, now.sdkInt());
                     }
@@ -497,74 +617,28 @@ public class MainController {
             logPanel.warn("Settings could not be saved: " + e.getMessage());
             return false;
         } finally {
-            refreshSession();
-        }
-    }
-
-    /** Saves the changes; a running mirror restarts with the new flags (§8), without asking: that's the point. */
-    private void apply() {
-        Device d = devicePanel.selected().get();
-        if (d != null && saveSettings()) {
-            restartIfRunning(d);
+            refresh();
         }
     }
 
     /** A Behaviour button: saves and applies only those settings; other edits keep waiting for Apply. */
-    private void applyBehaviour() {
-        Device d = devicePanel.selected().get();
-        if (d != null && save(new SettingsStore.Saved(applied.options().withBehaviourOf(shown().options()),
-                applied.preset()))) {
+    private void applyBehaviour(Device d) {
+        if (save(new SettingsStore.Saved(applied.options().withBehaviourOf(shown().options()), applied.preset()))) {
             restartIfRunning(d);
         }
     }
 
-    /** Puts the saved settings into effect. */
+    /** Puts the saved settings into effect: a running mirror restarts (§8) without asking, that's the point. */
     private void restartIfRunning(Device d) {
         ScrcpyLauncher l = launcher;
         if (l == null || d.state() != DeviceState.DEVICE || !l.isRunning(d.serial())) {
             logPanel.ok("Settings saved for " + d.displayName() + ".");
+            toasts.show("Settings saved for " + d.displayName());
             return;
         }
         ScrcpyOptions o = options(d, applied.options());
-        startButton.setDisable(true);
-        settingsController.setBehaviourLock(true, false); // until STARTING arrives, so a fast click can't restart twice
         logPanel.info("Applying settings to " + d.displayName() + ": restarting scrcpy.");
-        Thread.ofVirtual().start(() -> l.start(d, o));
-    }
-
-    private void start() {
-        Device d = devicePanel.selected().get();
-        ScrcpyLauncher l = launcher;
-        if (d == null || l == null) {
-            return;
-        }
-        if (l.isRunning(d.serial())) {
-            Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
-                    "scrcpy is already mirroring this device. Stop it and start again?", ButtonType.OK,
-                    ButtonType.CANCEL);
-            confirm.initOwner(startButton.getScene().getWindow());
-            confirm.setTitle("Restart mirroring");
-            confirm.setHeaderText("Restart mirroring on " + d.displayName() + "?");
-            if (confirm.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) {
-                return;
-            }
-        }
-        if (hasUnappliedChanges()) {
-            saveSettings(); // Start uses what the panel shows, so keep it (a failed save is only a warning)
-        }
-        ScrcpyOptions o = options(d, settingsController.optionsProperty().get());
-        startButton.setDisable(true); // until the STARTING status arrives, so a double click can't start twice
-        Thread.ofVirtual().start(() -> l.start(d, o));
-    }
-
-    private void stop() {
-        Device d = devicePanel.selected().get();
-        ScrcpyLauncher l = launcher;
-        if (d == null || l == null) {
-            return;
-        }
-        stopButton.setDisable(true);
-        Thread.ofVirtual().start(() -> l.stop(d.serial()));
+        run(d, Pending.STARTING, () -> l.start(d, o));
     }
 
     public LogPanel log() {
@@ -572,11 +646,16 @@ public class MainController {
     }
 
     public void showToolStatus(ToolValidator.Result r) {
-        toolStatus.getStyleClass().removeAll(Styles.TEXT_MUTED, Styles.SUCCESS, Styles.DANGER);
-        toolStatus.getStyleClass().add(r.ok() ? Styles.SUCCESS : Styles.DANGER);
-        alert(infoButton, !r.ok());
-        toolStatus.setText(r.ok()
-                ? "Tools ready: scrcpy " + r.versionLine().orElse("?") + ", bundled adb OK."
-                : "Tools not ready. Open Tool paths (gear icon) to fix.");
+        adbChip.getStyleClass().remove("not-ready");
+        if (!r.ok()) {
+            adbChip.getStyleClass().add("not-ready");
+        }
+        adbChip.setText(r.ok() ? "adb " + adbVersion(r.adbVersionOutput()) : "Tools not ready");
+    }
+
+    /** The platform-tools version ({@code 37.0.1}) from {@code adb version}. */
+    static String adbVersion(String output) {
+        Matcher m = ADB_VERSION.matcher(output);
+        return m.find() ? m.group(1) : "ready";
     }
 }

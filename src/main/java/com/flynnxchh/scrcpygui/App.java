@@ -66,17 +66,18 @@ public class App extends Application {
             }
         }, new SettingsStore(config.file().getParent()), config);
 
-        // Sized from the usable screen area (no taskbar), so small or high-DPI screens fit: max = that area,
-        // default = 70 % of it, min = 40 % of it. The center column scrolls when the window is very small.
+        // Sized from the usable screen area (no taskbar), so small or high-DPI screens fit.
         Rectangle2D screen = Screen.getPrimary().getVisualBounds();
-        Scene scene = new Scene(root, screen.getWidth() * 0.7, screen.getHeight() * 0.7);
+        Scene scene = new Scene(root);
+        stage.setWidth(Math.min(1280, screen.getWidth() * 0.92));
+        stage.setHeight(Math.min(800, screen.getHeight() * 0.92));
         theme.attach(scene);
         for (int size : new int[] {32, 256}) {
             stage.getIcons().add(new Image(App.class.getResourceAsStream("icons/app-" + size + ".png")));
         }
         stage.setTitle("scrcpy GUI");
-        stage.setMinWidth(screen.getWidth() * 0.4);
-        stage.setMinHeight(screen.getHeight() * 0.4);
+        stage.setMinWidth(Math.min(1024, screen.getWidth() * 0.78));
+        stage.setMinHeight(Math.min(620, screen.getHeight() * 0.82));
         stage.setMaxWidth(screen.getWidth());
         stage.setMaxHeight(screen.getHeight());
         stage.setScene(scene);
