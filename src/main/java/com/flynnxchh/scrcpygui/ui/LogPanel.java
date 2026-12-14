@@ -22,7 +22,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.javafx.FontIcon;
-import org.kordamp.ikonli.material2.Material2AL;
+import org.kordamp.ikonli.feather.Feather;
 
 /**
  * The Logs page: a read-only log with a level and text filter, shown instead of the main page.
@@ -54,12 +54,12 @@ public class LogPanel extends VBox implements LogSink {
         area.setWrapText(true);
         area.getStyleClass().add("log-area");
 
-        Button clear = new Button("Clear", new FontIcon(Material2AL.CLEAR_ALL));
+        Button clear = new Button("Clear", new FontIcon(Feather.TRASH_2));
         clear.setOnAction(e -> {
             lines.clear();
             area.clear();
         });
-        Button copy = new Button("Copy", new FontIcon(Material2AL.CONTENT_COPY));
+        Button copy = new Button("Copy", new FontIcon(Feather.COPY));
         copy.setOnAction(e -> {
             ClipboardContent c = new ClipboardContent();
             c.putString(area.getText()); // only what the filter shows

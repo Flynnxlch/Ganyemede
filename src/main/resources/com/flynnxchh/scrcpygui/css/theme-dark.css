@@ -1,0 +1,45 @@
+/* Color tokens for the dark theme, the default (DESIGN-GUI.md §3.1). Only theme-*.css may contain colors;
+   theme-light.css must define the same names. Both checked by StylesCssTest. */
+.root {
+    -color-bg-default: #0B0B0C;
+    -color-bg-subtle: #111113;
+    -color-bg-inset: #17171A;
+    -color-bg-overlay: #1C1C20;
+
+    -color-border-default: rgba(255, 255, 255, 0.08);
+    -color-border-muted: rgba(255, 255, 255, 0.05);
+    -color-border-subtle: rgba(255, 255, 255, 0.04);
+
+    -color-fg-default: #F2F2F3;
+    -color-fg-muted: #9A9AA1;
+    -color-fg-subtle: #62626A;
+    -color-fg-emphasis: #FFFFFF;
+
+    -color-neutral-muted: rgba(255, 255, 255, 0.12);
+    -color-neutral-subtle: rgba(255, 255, 255, 0.06);
+
+    -color-accent-fg: #6FA8FF;
+    -color-accent-emphasis: #3B82F6;
+    -color-accent-muted: rgba(59, 130, 246, 0.40);
+    -color-accent-subtle: rgba(59, 130, 246, 0.14);
+
+    -color-success-fg: #34D399;
+    -color-success-muted: rgba(52, 211, 153, 0.40);
+    -color-success-subtle: rgba(52, 211, 153, 0.14);
+    -color-danger-fg: #F87171;
+    -color-danger-muted: rgba(248, 113, 113, 0.40);
+    -color-danger-subtle: rgba(248, 113, 113, 0.14);
+    -color-warning-fg: #FB923C;
+    -color-warning-muted: rgba(251, 146, 60, 0.40);
+    -color-warning-subtle: rgba(251, 146, 60, 0.14);
+
+    -color-shadow-default: rgba(0, 0, 0, 0.40);
+
+    -app-caution: #FACC15;
+    -app-info: #A78BFA;
+    -app-primary: #F2F2F3;
+    -app-on-primary: #0B0B0C;
+    -app-border-strong: rgba(255, 255, 255, 0.16);
+    -app-hatch: rgba(255, 255, 255, 0.07);
+    -app-scrim: rgba(0, 0, 0, 0.55);
+}

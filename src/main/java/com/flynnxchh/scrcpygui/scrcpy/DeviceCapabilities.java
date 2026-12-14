@@ -1,6 +1,10 @@
 package com.flynnxchh.scrcpygui.scrcpy;
 
+import com.flynnxchh.scrcpygui.adb.Device;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.CameraFacing;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.GamepadMode;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.KeyboardMode;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.MouseMode;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.VideoCodec;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.VideoSource;
 import java.util.List;
@@ -61,6 +65,25 @@ public record DeviceCapabilities(List<Encoder> encoders, List<Display> displays,
 
     public static boolean cameraAllowed(OptionalInt sdk) {
         return sdk.isEmpty() || sdk.getAsInt() >= MIN_CAMERA_SDK;
+    }
+
+    /** {@link #gate(ScrcpyOptions, OptionalInt)}, plus AOA input back to Automatic over Wi-Fi: it only works on USB. */
+    public static ScrcpyOptions gate(ScrcpyOptions o, Device d) {
+        ScrcpyOptions g = gate(o, d.sdkInt());
+        if (!d.wifi()) {
+            return g;
+        }
+        ScrcpyOptions.Builder b = g.toBuilder();
+        if (g.keyboard() == KeyboardMode.AOA) {
+            b.keyboard(KeyboardMode.AUTOMATIC);
+        }
+        if (g.mouse() == MouseMode.AOA) {
+            b.mouse(MouseMode.AUTOMATIC);
+        }
+        if (g.gamepad() == GamepadMode.AOA) {
+            b.gamepad(GamepadMode.AUTOMATIC);
+        }
+        return b.build();
     }
 
     /** {@code o} with what the device can't do turned off, so the preview and the launch use the same command. */

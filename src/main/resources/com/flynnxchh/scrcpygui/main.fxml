@@ -38,7 +38,7 @@
                           HBox.hgrow="ALWAYS" styleClass="command-preview"
                           promptText="Select a device to see the scrcpy command" accessibleText="Command preview"/>
                 <Button fx:id="copyCommandButton" disable="true" styleClass="button-icon, flat" accessibleText="Copy command">
-                    <graphic><FontIcon iconLiteral="mdal-content_copy"/></graphic>
+                    <graphic><FontIcon iconLiteral="fth-copy"/></graphic>
                     <tooltip><Tooltip text="Copy command"/></tooltip>
                 </Button>
             </HBox>
@@ -49,36 +49,36 @@
     <top>
         <ToolBar>
             <Button fx:id="refreshButton" disable="true" styleClass="button-icon, flat" accessibleText="Refresh devices">
-                <graphic><FontIcon iconLiteral="mdmz-refresh"/></graphic>
+                <graphic><FontIcon iconLiteral="fth-refresh-cw"/></graphic>
                 <tooltip><Tooltip text="Refresh devices"/></tooltip>
             </Button>
             <Button fx:id="devicesButton" styleClass="button-icon, flat" accessibleText="Devices">
-                <graphic><FontIcon iconLiteral="mdmz-phone_android"/></graphic>
+                <graphic><FontIcon iconLiteral="fth-smartphone"/></graphic>
                 <tooltip><Tooltip text="Devices"/></tooltip>
             </Button>
             <Button fx:id="infoButton" styleClass="button-icon, flat" accessibleText="Command preview and tool status">
-                <graphic><FontIcon iconLiteral="mdal-help_outline"/></graphic>
+                <graphic><FontIcon iconLiteral="fth-help-circle"/></graphic>
                 <tooltip><Tooltip text="Command preview and tool status"/></tooltip>
             </Button>
             <Pane HBox.hgrow="ALWAYS"/>
             <Button fx:id="logsButton" styleClass="button-icon, flat" accessibleText="Logs">
-                <graphic><FontIcon fx:id="logsIcon" iconLiteral="mdal-article"/></graphic>
+                <graphic><FontIcon fx:id="logsIcon" iconLiteral="fth-file-text"/></graphic>
                 <tooltip><Tooltip fx:id="logsTip" text="Logs"/></tooltip>
             </Button>
             <MenuButton fx:id="settingsMenu" styleClass="button-icon, flat, no-arrow" accessibleText="Settings">
-                <graphic><FontIcon iconLiteral="mdmz-settings"/></graphic>
+                <graphic><FontIcon iconLiteral="fth-settings"/></graphic>
                 <tooltip><Tooltip text="Settings"/></tooltip>
                 <items>
                     <MenuItem fx:id="toolPathsItem" text="Tool paths…">
-                        <graphic><FontIcon iconLiteral="mdal-build"/></graphic>
+                        <graphic><FontIcon iconLiteral="fth-tool"/></graphic>
                     </MenuItem>
                     <MenuItem fx:id="saveFoldersItem" text="Save folders…">
-                        <graphic><FontIcon iconLiteral="mdal-folder_open"/></graphic>
+                        <graphic><FontIcon iconLiteral="fth-folder"/></graphic>
                     </MenuItem>
                 </items>
             </MenuButton>
             <Button fx:id="themeButton" styleClass="button-icon, flat" accessibleText="Switch light or dark theme">
-                <graphic><FontIcon iconLiteral="mdal-brightness_6"/></graphic>
+                <graphic><FontIcon iconLiteral="fth-sun"/></graphic>
                 <tooltip><Tooltip text="Switch light / dark theme"/></tooltip>
             </Button>
         </ToolBar>
@@ -91,7 +91,7 @@
                 <Label text="Devices" styleClass="title-4"/>
                 <Pane HBox.hgrow="ALWAYS"/>
                 <Button fx:id="hideDevicesButton" styleClass="button-icon, flat" accessibleText="Hide device list">
-                    <graphic><FontIcon iconLiteral="mdal-chevron_left"/></graphic>
+                    <graphic><FontIcon iconLiteral="fth-chevron-left"/></graphic>
                     <tooltip><Tooltip text="Hide device list"/></tooltip>
                 </Button>
             </HBox>
@@ -108,12 +108,12 @@
                     <Card>
                         <header>
                             <HBox spacing="12" alignment="CENTER_LEFT">
-                                <FontIcon iconLiteral="mdmz-phone_android" iconSize="28"/>
+                                <FontIcon iconLiteral="fth-smartphone" iconSize="28"/>
                                 <Label fx:id="sessionTitle" text="No device selected" styleClass="title-3"/>
                                 <Pane HBox.hgrow="ALWAYS"/>
                                 <Label fx:id="recordingBadge" visible="false" managed="false"
                                        styleClass="status-badge, badge-danger" accessibleText="Recording time">
-                                    <graphic><FontIcon iconLiteral="mdal-fiber_manual_record"/></graphic>
+                                    <graphic><FontIcon iconLiteral="fth-video"/></graphic>
                                 </Label>
                                 <Label fx:id="sessionBadge" text="Idle" styleClass="status-badge"/>
                             </HBox>
@@ -140,48 +140,48 @@
                             <FlowPane hgap="16" vgap="8">
                                 <HBox spacing="8" alignment="CENTER_LEFT">
                                     <Button fx:id="startButton" text="Start" disable="true" styleClass="accent">
-                                        <graphic><FontIcon iconLiteral="mdmz-play_arrow"/></graphic>
+                                        <graphic><FontIcon iconLiteral="fth-play"/></graphic>
                                     </Button>
                                     <Button fx:id="stopButton" text="Stop" disable="true" styleClass="button-outlined">
-                                        <graphic><FontIcon iconLiteral="mdmz-stop"/></graphic>
+                                        <graphic><FontIcon iconLiteral="fth-square"/></graphic>
                                     </Button>
                                     <ToggleButton fx:id="recordToggle" text="Record" styleClass="button-outlined"
                                                   accessibleText="Record the next session">
-                                        <graphic><FontIcon iconLiteral="mdal-fiber_manual_record"/></graphic>
+                                        <graphic><FontIcon iconLiteral="fth-video"/></graphic>
                                         <tooltip><Tooltip fx:id="recordTip" text="Record to a file when you press Start"/></tooltip>
                                     </ToggleButton>
                                 </HBox>
                                 <HBox fx:id="quickActions" spacing="2" alignment="CENTER_LEFT">
                                     <Button fx:id="keyBack" styleClass="button-icon, flat" accessibleText="Back">
-                                        <graphic><FontIcon iconLiteral="mdal-arrow_back"/></graphic>
+                                        <graphic><FontIcon iconLiteral="fth-arrow-left"/></graphic>
                                         <tooltip><Tooltip text="Back"/></tooltip>
                                     </Button>
                                     <Button fx:id="keyHome" styleClass="button-icon, flat" accessibleText="Home">
-                                        <graphic><FontIcon iconLiteral="mdal-home"/></graphic>
+                                        <graphic><FontIcon iconLiteral="fth-home"/></graphic>
                                         <tooltip><Tooltip text="Home"/></tooltip>
                                     </Button>
                                     <Button fx:id="keyRecents" styleClass="button-icon, flat" accessibleText="Recent apps">
-                                        <graphic><FontIcon iconLiteral="mdal-crop_square"/></graphic>
+                                        <graphic><FontIcon iconLiteral="fth-layers"/></graphic>
                                         <tooltip><Tooltip text="Recent apps"/></tooltip>
                                     </Button>
                                     <Button fx:id="keyVolumeDown" styleClass="button-icon, flat" accessibleText="Volume down">
-                                        <graphic><FontIcon iconLiteral="mdmz-volume_down"/></graphic>
+                                        <graphic><FontIcon iconLiteral="fth-volume-1"/></graphic>
                                         <tooltip><Tooltip text="Volume down"/></tooltip>
                                     </Button>
                                     <Button fx:id="keyVolumeUp" styleClass="button-icon, flat" accessibleText="Volume up">
-                                        <graphic><FontIcon iconLiteral="mdmz-volume_up"/></graphic>
+                                        <graphic><FontIcon iconLiteral="fth-volume-2"/></graphic>
                                         <tooltip><Tooltip text="Volume up"/></tooltip>
                                     </Button>
                                     <Button fx:id="keyWake" styleClass="button-icon, flat" accessibleText="Wake screen">
-                                        <graphic><FontIcon iconLiteral="mdal-brightness_high"/></graphic>
+                                        <graphic><FontIcon iconLiteral="fth-eye"/></graphic>
                                         <tooltip><Tooltip text="Wake screen (only turns it on)"/></tooltip>
                                     </Button>
                                     <Button fx:id="keyPower" styleClass="button-icon, flat" accessibleText="Power">
-                                        <graphic><FontIcon iconLiteral="mdmz-power_settings_new"/></graphic>
+                                        <graphic><FontIcon iconLiteral="fth-power"/></graphic>
                                         <tooltip><Tooltip text="Power (turns the screen on or off)"/></tooltip>
                                     </Button>
                                     <Button fx:id="screenshotButton" styleClass="button-icon, flat" accessibleText="Take screenshot">
-                                        <graphic><FontIcon iconLiteral="mdmz-photo_camera"/></graphic>
+                                        <graphic><FontIcon iconLiteral="fth-camera"/></graphic>
                                         <tooltip><Tooltip text="Take screenshot"/></tooltip>
                                     </Button>
                                 </HBox>
@@ -199,7 +199,7 @@
         <HBox fx:id="rightPane">
         <VBox styleClass="side-rail" alignment="TOP_CENTER">
             <Button fx:id="settingsToggle" styleClass="button-icon, flat" accessibleText="Hide window settings">
-                <graphic><FontIcon fx:id="settingsToggleIcon" iconLiteral="mdal-chevron_right"/></graphic>
+                <graphic><FontIcon fx:id="settingsToggleIcon" iconLiteral="fth-chevron-right"/></graphic>
                 <tooltip><Tooltip fx:id="settingsToggleTip" text="Hide window settings"/></tooltip>
             </Button>
         </VBox>

@@ -390,7 +390,7 @@ public final class AdbService {
     }
 
     /** True when adb reports its server and client versions differ (another adb is running, §14). */
-    static boolean isVersionConflict(String output) {
+    public static boolean isVersionConflict(String output) {
         String s = output.toLowerCase(Locale.ROOT);
         return s.contains("doesn't match this client") || s.contains("adb server version")
                 || s.contains("adb server is out of date");

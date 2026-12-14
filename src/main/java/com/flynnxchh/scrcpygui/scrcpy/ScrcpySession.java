@@ -16,6 +16,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -42,9 +43,13 @@ public final class ScrcpySession {
         }
     }
 
-    /** A state plus, once ended by itself with an error, the exit meaning and the last output lines. */
-    public record Status(State state, Optional<ScrcpyExitCode> exit, List<String> tail) {
-        public static final Status IDLE = new Status(State.IDLE, Optional.empty(), List.of());
+    /**
+     * A state plus, once ended by itself with an error, the exit meaning and the last output lines.
+     *
+     * @param code the raw exit code behind {@code exit}; empty when scrcpy.exe couldn't be started at all
+     */
+    public record Status(State state, Optional<ScrcpyExitCode> exit, OptionalInt code, List<String> tail) {
+        public static final Status IDLE = new Status(State.IDLE, Optional.empty(), OptionalInt.empty(), List.of());
     }
 
     /** An active recording: where it goes and when scrcpy started running (for the elapsed time). */
@@ -67,6 +72,7 @@ public final class ScrcpySession {
     private volatile RunningProcess process;
     private volatile Thread reader;
     private volatile Instant runningSince;
+    private volatile Instant endedAt;
 
     /**
      * @param runningAfter how long scrcpy must stay alive before it counts as running
@@ -85,7 +91,7 @@ public final class ScrcpySession {
 
     /** Shows the session as starting before the launch itself, e.g. while a restart stops the old one. */
     void markStarting() {
-        set(State.STARTING, Optional.empty());
+        set(State.STARTING);
     }
 
     /**
@@ -94,7 +100,7 @@ public final class ScrcpySession {
      */
     void launch(ProcessRunner runner, List<String> command, Path workingDir, Map<String, String> env) {
         if (stopRequested) { // stopped (e.g. app closing) before it even started
-            end(withTail(State.STOPPED, null));
+            end(withTail(State.STOPPED, null, OptionalInt.empty()));
             return;
         }
         log.info("[" + serial + "] Starting: " + ScrcpyCommandBuilder.preview(command));
@@ -106,7 +112,7 @@ public final class ScrcpySession {
                 tail.add(String.valueOf(e.getMessage()));
             }
             log.error("[" + serial + "] Could not start scrcpy: " + e.getMessage());
-            end(withTail(State.ERROR, ScrcpyExitCode.START_FAILURE));
+            end(withTail(State.ERROR, ScrcpyExitCode.START_FAILURE, OptionalInt.empty()));
             return;
         }
         process = p;
@@ -120,7 +126,7 @@ public final class ScrcpySession {
             synchronized (this) {
                 if (status.state() == State.STARTING && p.isAlive()) {
                     runningSince = Instant.now(); // before the listener runs, so the UI sees it with RUNNING
-                    set(State.RUNNING, Optional.empty());
+                    set(State.RUNNING);
                 }
             }
         });
@@ -158,12 +164,12 @@ public final class ScrcpySession {
         recordFile.ifPresent(this::reportRecording);
         if (stopRequested) {
             log.ok("[" + serial + "] Mirroring stopped.");
-            end(withTail(State.STOPPED, null));
+            end(withTail(State.STOPPED, null, OptionalInt.empty()));
         } else if (exit == ScrcpyExitCode.NORMAL) {
             log.info("[" + serial + "] " + exit.message());
-            end(withTail(State.STOPPED, null));
+            end(withTail(State.STOPPED, null, OptionalInt.empty()));
         } else {
-            Status s = withTail(State.ERROR, exit);
+            Status s = withTail(State.ERROR, exit, OptionalInt.of(code));
             List<String> last = s.tail().subList(Math.max(0, s.tail().size() - 3), s.tail().size());
             log.error("[" + serial + "] " + exit.message() + " (exit code " + code + ")"
                     + (last.isEmpty() ? "" : " Last output: " + String.join(" | ", last)));
@@ -224,18 +230,24 @@ public final class ScrcpySession {
         return status;
     }
 
-    private Status withTail(State state, ScrcpyExitCode exit) {
+    /** When the session ended; empty while it is active. */
+    Optional<Instant> endedAt() {
+        return Optional.ofNullable(endedAt);
+    }
+
+    private Status withTail(State state, ScrcpyExitCode exit, OptionalInt code) {
         synchronized (tail) {
-            return new Status(state, Optional.ofNullable(exit), List.copyOf(tail));
+            return new Status(state, Optional.ofNullable(exit), code, List.copyOf(tail));
         }
     }
 
-    private synchronized void set(State state, Optional<ScrcpyExitCode> exit) {
-        status = new Status(state, exit, List.of());
+    private synchronized void set(State state) {
+        status = new Status(state, Optional.empty(), OptionalInt.empty(), List.of());
         listener.accept(status);
     }
 
     private synchronized void end(Status s) {
+        endedAt = Instant.now(); // before status, so an ended session always has its end time
         status = s;
         listener.accept(s);
         ended.complete(s);

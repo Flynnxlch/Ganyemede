@@ -5,7 +5,11 @@ import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.AudioCodec;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.AudioSource;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.CameraFacing;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.CaptureOrientation;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.GamepadMode;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.KeyboardMode;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.MouseMode;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.RecordFormat;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.TextInputMode;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.VideoCodec;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.VideoSource;
 import java.io.IOException;
@@ -93,7 +97,13 @@ public final class SettingsStore {
                 .cameraSize(p.getProperty("cameraSize"))
                 .cameraFps(num(p, "cameraFps", d.cameraFps()))
                 .record(null, get(p, "recordFormat", RecordFormat::valueOf, d.recordFormat()),
-                        bool(p, "recordWithoutWindow", d.recordWithoutWindow()));
+                        bool(p, "recordWithoutWindow", d.recordWithoutWindow()))
+                .keyboard(get(p, "keyboard", KeyboardMode::valueOf, d.keyboard()))
+                .mouse(get(p, "mouse", MouseMode::valueOf, d.mouse()))
+                .gamepad(get(p, "gamepad", GamepadMode::valueOf, d.gamepad()))
+                .textInput(get(p, "textInput", TextInputMode::valueOf, d.textInput()))
+                .clipboardAutosync(bool(p, "clipboardAutosync", d.clipboardAutosync()))
+                .legacyPaste(bool(p, "legacyPaste", d.legacyPaste()));
         return new Saved(b.build(), get(p, "preset", Preset::valueOf, Preset.CUSTOM));
     }
 
@@ -132,6 +142,12 @@ public final class SettingsStore {
         p.setProperty("cameraFps", Integer.toString(o.cameraFps()));
         p.setProperty("recordFormat", o.recordFormat().name());
         p.setProperty("recordWithoutWindow", Boolean.toString(o.recordWithoutWindow()));
+        p.setProperty("keyboard", o.keyboard().name());
+        p.setProperty("mouse", o.mouse().name());
+        p.setProperty("gamepad", o.gamepad().name());
+        p.setProperty("textInput", o.textInput().name());
+        p.setProperty("clipboardAutosync", Boolean.toString(o.clipboardAutosync()));
+        p.setProperty("legacyPaste", Boolean.toString(o.legacyPaste()));
         Path f = file(serial);
         try {
             Files.createDirectories(dir);

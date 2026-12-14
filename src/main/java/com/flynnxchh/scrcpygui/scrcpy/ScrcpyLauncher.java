@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,6 +25,24 @@ public final class ScrcpyLauncher {
 
     static final Duration RUNNING_AFTER = Duration.ofMillis(1500);
     static final Duration STOP_TIMEOUT = Duration.ofSeconds(3);
+    static final int HISTORY_SIZE = 25;
+
+    /**
+     * One launch, active or over, for the session lists. A restart is a new entry.
+     *
+     * @param command the launched command as shown in the preview
+     */
+    public record HistoryEntry(String deviceName, String serial, Instant startedAt, Optional<Instant> endedAt,
+                               ScrcpySession.Status status, String command) {
+        /** How long it ran, up to {@code now} while it is still active. */
+        public Duration duration(Instant now) {
+            return Duration.between(startedAt, endedAt.orElse(now));
+        }
+    }
+
+    private record Launch(String deviceName, String serial, Instant startedAt, String command,
+                          ScrcpySession session) {
+    }
 
     private final ProcessRunner runner;
     private final ToolPaths.Resolved tools;
@@ -34,6 +54,7 @@ public final class ScrcpyLauncher {
     private final Duration runningAfter;
     private final Duration stopTimeout;
     private final Map<String, ScrcpySession> sessions = new ConcurrentHashMap<>();
+    private final List<Launch> history = new ArrayList<>(); // oldest first; guarded by itself
     private volatile boolean closed; // set by stopAll(): no new launches after the app starts closing
 
     /**
@@ -94,12 +115,35 @@ public final class ScrcpyLauncher {
                 st -> uiExecutor.execute(() -> listener.accept(serial, st)), runningAfter, stopTimeout,
                 options.recordFile());
         // The new session is shown as starting before the old one stops, so Start stays disabled during a restart.
+        List<String> command = command(device, options);
+        remember(new Launch(device.displayName(), serial, Instant.now(), ScrcpyCommandBuilder.preview(command), s));
         s.markStarting();
         sessions.put(serial, s);
         if (old != null && old.status().state().active()) {
             old.stop();
         }
-        s.launch(runner, command(device, options), tools.scrcpyDir(), env);
+        s.launch(runner, command, tools.scrcpyDir(), env);
+    }
+
+    private void remember(Launch l) {
+        synchronized (history) {
+            history.add(l);
+            if (history.size() > HISTORY_SIZE) {
+                // The oldest ended one: a mirror that is still running must stay listed, however old.
+                history.stream().filter(h -> h.session().endedAt().isPresent()).findFirst().ifPresent(history::remove);
+            }
+        }
+    }
+
+    /** The last {@value #HISTORY_SIZE} launches, newest first. In memory only. */
+    public List<HistoryEntry> history() {
+        synchronized (history) {
+            return history.reversed().stream().map(l -> {
+                ScrcpySession.Status st = l.session().status(); // before endedAt, so an ended status has its end time
+                return new HistoryEntry(l.deviceName(), l.serial(), l.startedAt(), l.session().endedAt(), st,
+                        l.command());
+            }).toList();
+        }
     }
 
     /** Stops the session for {@code serial}, if any. Blocking: never call on the FX thread. */

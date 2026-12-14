@@ -3,3 +3,4 @@ Drop/*
 target/
 *.log
 CLAUDE.md
+DESIGN-GUI.md

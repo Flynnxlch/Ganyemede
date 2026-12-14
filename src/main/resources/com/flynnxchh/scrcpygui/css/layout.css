@@ -1,0 +1,23 @@
+/* Page layout: panels and side columns. Colors only through the tokens in theme-*.css (StylesCssTest). */
+
+.panel {
+    -fx-padding: 16;
+}
+
+.side-panel {
+    -fx-padding: 16;
+    -fx-background-color: -color-bg-subtle;
+}
+
+.left-panel {
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 0 1 0 0;
+}
+
+/* Narrow strip holding the settings hide/show button; it stays visible when the settings are hidden. */
+.side-rail {
+    -fx-padding: 8 4 8 4;
+    -fx-background-color: -color-bg-subtle;
+    -fx-border-color: -color-border-default;
+    -fx-border-width: 0 0 0 1;
+}

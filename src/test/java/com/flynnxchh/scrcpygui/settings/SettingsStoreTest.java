@@ -9,7 +9,11 @@ import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.AudioCodec;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.AudioSource;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.CameraFacing;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.CaptureOrientation;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.GamepadMode;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.KeyboardMode;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.MouseMode;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.RecordFormat;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.TextInputMode;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.VideoCodec;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.VideoSource;
 import java.io.IOException;
@@ -46,6 +50,9 @@ class SettingsStoreTest {
                 .windowPosition(OptionalInt.of(-50), OptionalInt.of(0)).windowSize(800, 600)
                 .cameraFacing(CameraFacing.FRONT).cameraSize("1920x1080").cameraFps(60)
                 .record(Path.of("x.mkv"), RecordFormat.MKV, true)
+                .keyboard(KeyboardMode.UHID).mouse(MouseMode.AOA)
+                .gamepad(GamepadMode.DISABLED).textInput(TextInputMode.RAW_KEY_EVENTS).clipboardAutosync(false)
+                .legacyPaste(true)
                 .build();
         SettingsStore s = new SettingsStore(tmp);
 
@@ -78,7 +85,7 @@ class SettingsStoreTest {
     void corruptOrPartialFile_fallsBackPerField() throws IOException {
         SettingsStore s = new SettingsStore(tmp);
         Files.createDirectories(s.file("A").getParent());
-        Files.writeString(s.file("A"), "maxFps=abc\nvideoCodec=VP9\nmaxSize=720\npreset=NOPE\n",
+        Files.writeString(s.file("A"), "maxFps=abc\nvideoCodec=VP9\nmaxSize=720\npreset=NOPE\nkeyboard=otg\ngamepad=SDK\ntextInput=\n",
                 StandardCharsets.UTF_8);
         Files.writeString(s.file("B"), "bad=\\u00zz\n", StandardCharsets.UTF_8); // malformed escape
 

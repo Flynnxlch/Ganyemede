@@ -17,7 +17,9 @@ public record ScrcpyOptions(
         boolean alwaysOnTop, boolean fullscreen, boolean borderless,
         OptionalInt windowX, OptionalInt windowY, int windowWidth, int windowHeight,
         Optional<CameraFacing> cameraFacing, Optional<String> cameraSize, int cameraFps,
-        Optional<Path> recordFile, RecordFormat recordFormat, boolean recordWithoutWindow) {
+        Optional<Path> recordFile, RecordFormat recordFormat, boolean recordWithoutWindow,
+        KeyboardMode keyboard, MouseMode mouse, GamepadMode gamepad, TextInputMode textInput,
+        boolean clipboardAutosync, boolean legacyPaste) {
 
     /** scrcpy 5.0.1 defaults (from its --help). */
     public static final int DEFAULT_VIDEO_BIT_RATE_M = 8;
@@ -40,6 +42,20 @@ public record ScrcpyOptions(
 
     public enum RecordFormat { MP4, MKV;
         public String flag() { return name().toLowerCase(Locale.ROOT); } }
+
+    /** AUTOMATIC sends no flag: the help names no default for the input modes. */
+    public enum KeyboardMode { AUTOMATIC, SDK, UHID, AOA, DISABLED;
+        public String flag() { return name().toLowerCase(Locale.ROOT); } }
+
+    public enum MouseMode { AUTOMATIC, SDK, UHID, AOA, DISABLED;
+        public String flag() { return name().toLowerCase(Locale.ROOT); } }
+
+    /** No SDK mode: scrcpy only simulates physical gamepads. */
+    public enum GamepadMode { AUTOMATIC, UHID, AOA, DISABLED;
+        public String flag() { return name().toLowerCase(Locale.ROOT); } }
+
+    /** One choice because scrcpy rejects both flags together. */
+    public enum TextInputMode { AUTOMATIC, PREFER_TEXT, RAW_KEY_EVENTS }
 
     public enum CaptureOrientation {
         DEG_0("0"), DEG_90("90"), DEG_180("180"), DEG_270("270"),
@@ -105,6 +121,12 @@ public record ScrcpyOptions(
         // MKV stays playable if scrcpy is killed mid-recording (e.g. --no-window has no window to close politely).
         private RecordFormat recordFormat = RecordFormat.MKV;
         private boolean recordWithoutWindow;
+        private KeyboardMode keyboard = KeyboardMode.AUTOMATIC;
+        private MouseMode mouse = MouseMode.AUTOMATIC;
+        private GamepadMode gamepad = GamepadMode.AUTOMATIC;
+        private TextInputMode textInput = TextInputMode.AUTOMATIC;
+        private boolean clipboardAutosync = true;
+        private boolean legacyPaste;
 
         public Builder() {
         }
@@ -121,6 +143,8 @@ public record ScrcpyOptions(
             windowX = o.windowX; windowY = o.windowY; windowWidth = o.windowWidth; windowHeight = o.windowHeight;
             cameraFacing = o.cameraFacing; cameraSize = o.cameraSize; cameraFps = o.cameraFps;
             recordFile = o.recordFile; recordFormat = o.recordFormat; recordWithoutWindow = o.recordWithoutWindow;
+            keyboard = o.keyboard; mouse = o.mouse; gamepad = o.gamepad; textInput = o.textInput;
+            clipboardAutosync = o.clipboardAutosync; legacyPaste = o.legacyPaste;
         }
 
         public Builder maxSize(int v) { maxSize = v; return this; }
@@ -153,12 +177,20 @@ public record ScrcpyOptions(
             recordFile = Optional.ofNullable(file); recordFormat = format; recordWithoutWindow = withoutWindow;
             return this; }
 
+        public Builder keyboard(KeyboardMode v) { keyboard = v; return this; }
+        public Builder mouse(MouseMode v) { mouse = v; return this; }
+        public Builder gamepad(GamepadMode v) { gamepad = v; return this; }
+        public Builder textInput(TextInputMode v) { textInput = v; return this; }
+        public Builder clipboardAutosync(boolean v) { clipboardAutosync = v; return this; }
+        public Builder legacyPaste(boolean v) { legacyPaste = v; return this; }
+
         public ScrcpyOptions build() {
             return new ScrcpyOptions(maxSize, maxFps, videoBitRateM, videoCodec, videoEncoder, videoSource,
                     displayId, orientation, orientationLock, audioEnabled, audioSource, audioCodec, audioBitRateK,
                     control, stayAwake, showTouches, turnScreenOff, powerOffOnClose, alwaysOnTop, fullscreen,
                     borderless, windowX, windowY, windowWidth, windowHeight, cameraFacing, cameraSize, cameraFps,
-                    recordFile, recordFormat, recordWithoutWindow);
+                    recordFile, recordFormat, recordWithoutWindow, keyboard, mouse, gamepad, textInput,
+                    clipboardAutosync, legacyPaste);
         }
 
         private static Optional<String> blankToEmpty(String v) {

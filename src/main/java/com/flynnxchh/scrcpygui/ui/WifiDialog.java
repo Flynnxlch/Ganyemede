@@ -64,18 +64,18 @@ final class WifiDialog {
 
     private final ComboBox<Method> method = new ComboBox<>();
     private final ComboBox<Device> usbDevices = deviceBox("USB phone");
-    private final Button setUp = new Button("Set up and connect", new FontIcon("mdmz-wifi_tethering"));
+    private final Button setUp = new Button("Set up and connect", new FontIcon("fth-wifi"));
     private final TextField address = new TextField();
-    private final Button connect = new Button("Connect", new FontIcon("mdal-link"));
+    private final Button connect = new Button("Connect", new FontIcon("fth-link"));
     private final TextField pairAddress = new TextField();
     private final TextField pairCode = new TextField();
-    private final Button pair = new Button("Pair", new FontIcon("mdal-lock_open"));
+    private final Button pair = new Button("Pair", new FontIcon("fth-key"));
     private final Label methodHint = hint();
 
     private final ComboBox<Device> connected = deviceBox("Phone connected over Wi-Fi");
-    private final Button disconnect = new Button("Disconnect", new FontIcon("mdal-link_off"));
+    private final Button disconnect = new Button("Disconnect", new FontIcon("fth-x-circle"));
     private final Button turnOff =
-            new Button("Disconnect and turn off Wi-Fi access", new FontIcon("mdmz-portable_wifi_off"));
+            new Button("Disconnect and turn off Wi-Fi access", new FontIcon("fth-wifi-off"));
     private final Label connectedHint = hint();
 
     private final CheckBox autoReconnect = new CheckBox("Reconnect to my Wi-Fi phones when the app starts");

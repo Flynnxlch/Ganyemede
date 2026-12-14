@@ -33,14 +33,14 @@
             </VBox>
             <Button fx:id="refreshCaps" disable="true" styleClass="button-icon, button-outlined"
                     accessibleText="Refresh capabilities">
-                <graphic><FontIcon iconLiteral="mdmz-refresh"/></graphic>
+                <graphic><FontIcon iconLiteral="fth-refresh-cw"/></graphic>
                 <tooltip><Tooltip text="Refresh capabilities: ask the device again for its encoders, displays and cameras"/></tooltip>
             </Button>
             <Button fx:id="reset" text="Reset" styleClass="button-outlined">
                 <tooltip><Tooltip text="Restore scrcpy's defaults (press Apply to keep them)"/></tooltip>
             </Button>
             <Button fx:id="apply" text="Apply" disable="true">
-                <graphic><FontIcon iconLiteral="mdal-check"/></graphic>
+                <graphic><FontIcon iconLiteral="fth-check"/></graphic>
                 <tooltip><Tooltip text="Save the changes; restarts the mirror if it's running"/></tooltip>
             </Button>
         </HBox>

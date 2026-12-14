@@ -1,30 +1,26 @@
-/* Only AtlantaFX looked-up colors here (CLAUDE.md §6); StylesCssTest fails on hard-coded colors. */
+/* Component styles. Colors only through the tokens in theme-*.css (StylesCssTest).
+   Weight 500 is the "Inter Tabular Medium" family: JavaFX ignores -fx-font-weight: 500, and the theme's bold
+   would be a weight the design doesn't use. */
 
-.panel {
-    -fx-padding: 16;
+.root {
+    -fx-font-family: "Inter Tabular";
+    -fx-font-size: 14px;
 }
 
-.side-panel {
-    -fx-padding: 16;
-    -fx-background-color: -color-bg-subtle;
-}
-
-.left-panel {
-    -fx-border-color: -color-border-default;
-    -fx-border-width: 0 1 0 0;
-}
-
-/* Narrow strip holding the settings hide/show button; it stays visible when the settings are hidden. */
-.side-rail {
-    -fx-padding: 8 4 8 4;
-    -fx-background-color: -color-bg-subtle;
-    -fx-border-color: -color-border-default;
-    -fx-border-width: 0 0 0 1;
+.title-1,
+.title-2,
+.title-3,
+.title-4,
+.text-caption,
+.text-bold,
+.text-bolder {
+    -fx-font-family: "Inter Tabular Medium";
+    -fx-font-weight: normal;
 }
 
 .section-title {
     -fx-text-fill: -color-fg-muted;
-    -fx-font-weight: bold;
+    -fx-font-family: "Inter Tabular Medium";
     -fx-padding: 12 0 0 0;
 }
 
@@ -99,7 +95,7 @@
 .device-menu-section {
     -fx-text-fill: -color-fg-muted;
     -fx-font-size: 0.85em;
-    -fx-font-weight: bold;
+    -fx-font-family: "Inter Tabular Medium";
     -fx-padding: 6 10 2 10;
 }
 

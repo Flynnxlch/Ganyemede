@@ -29,7 +29,7 @@ import javafx.scene.layout.VBox;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.Window;
 import org.kordamp.ikonli.javafx.FontIcon;
-import org.kordamp.ikonli.material2.Material2AL;
+import org.kordamp.ikonli.feather.Feather;
 
 /** The Tool paths and Save folders dialogs and the missing-tool error dialog. Call on the FX thread. */
 public final class Dialogs {
@@ -82,7 +82,7 @@ public final class Dialogs {
         TextField folder = new TextField(config.scrcpyDir().map(Path::toString).orElse(""));
         folder.setPromptText("Empty: use Drop/ next to the app");
         HBox.setHgrow(folder, Priority.ALWAYS);
-        Button browse = new Button("Browse…", new FontIcon(Material2AL.FOLDER_OPEN));
+        Button browse = new Button("Browse…", new FontIcon(Feather.FOLDER));
         browse.setOnAction(e -> {
             DirectoryChooser chooser = new DirectoryChooser();
             chooser.setTitle("Choose the scrcpy folder");
@@ -105,7 +105,7 @@ public final class Dialogs {
         results.setEditable(false);
         results.setWrapText(true);
         results.setPrefRowCount(6);
-        Button validate = new Button("Validate", new FontIcon(Material2AL.CHECK));
+        Button validate = new Button("Validate", new FontIcon(Feather.CHECK));
         validate.setOnAction(e -> {
             validate.setDisable(true);
             results.setText("Validating…");
@@ -200,7 +200,7 @@ public final class Dialogs {
     }
 
     private VBox folderRow(String title, TextField field, Path defaultDir, Dialog<?> dialog) {
-        Button browse = new Button("Browse…", new FontIcon(Material2AL.FOLDER_OPEN));
+        Button browse = new Button("Browse…", new FontIcon(Feather.FOLDER));
         browse.setAccessibleText("Browse for the " + title.toLowerCase() + " folder");
         browse.setOnAction(e -> {
             DirectoryChooser chooser = new DirectoryChooser();

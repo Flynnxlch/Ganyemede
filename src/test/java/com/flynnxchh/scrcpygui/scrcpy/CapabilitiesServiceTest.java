@@ -120,4 +120,21 @@ class CapabilitiesServiceTest {
         assertEquals(camera, DeviceCapabilities.gate(camera, OptionalInt.of(31)));
         assertEquals(camera, DeviceCapabilities.gate(camera, OptionalInt.empty()));
     }
+
+    @Test
+    void aoaInput_gatedToAutomaticOverWifi_keptOverUsb() {
+        ScrcpyOptions aoa = ScrcpyOptions.defaults().toBuilder().keyboard(ScrcpyOptions.KeyboardMode.AOA)
+                .mouse(ScrcpyOptions.MouseMode.AOA).gamepad(ScrcpyOptions.GamepadMode.AOA).build();
+        ScrcpyOptions uhid = ScrcpyOptions.defaults().toBuilder().keyboard(ScrcpyOptions.KeyboardMode.UHID)
+                .mouse(ScrcpyOptions.MouseMode.UHID).gamepad(ScrcpyOptions.GamepadMode.UHID).build();
+
+        assertEquals(aoa, DeviceCapabilities.gate(aoa, device("R58N12ABCDE", DeviceState.DEVICE, 34)));
+        for (String wifi : List.of("192.168.1.25:5555", "adb-R58-x._adb-tls-connect._tcp")) {
+            Device d = device(wifi, DeviceState.DEVICE, 34);
+            assertEquals(ScrcpyOptions.defaults(), DeviceCapabilities.gate(aoa, d));
+            assertEquals(uhid, DeviceCapabilities.gate(uhid, d));
+        }
+        // The Android-version rules still apply.
+        assertFalse(DeviceCapabilities.gate(aoa, device("R58N12ABCDE", DeviceState.DEVICE, 29)).audioEnabled());
+    }
 }

@@ -1,0 +1,45 @@
+/* Color tokens for the light theme: same names as theme-dark.css. The primary pill is dark here, since a white
+   one would vanish on white cards. Text colors are darkened for 4.5:1 contrast on card and tile. */
+.root {
+    -color-bg-default: #F4F4F6;
+    -color-bg-subtle: #FFFFFF;
+    -color-bg-inset: #F0F0F3;
+    -color-bg-overlay: #FFFFFF;
+
+    -color-border-default: rgba(0, 0, 0, 0.10);
+    -color-border-muted: rgba(0, 0, 0, 0.06);
+    -color-border-subtle: rgba(0, 0, 0, 0.05);
+
+    -color-fg-default: #17171A;
+    -color-fg-muted: #5C5C66;
+    -color-fg-subtle: #8E8E99;
+    -color-fg-emphasis: #FFFFFF;
+
+    -color-neutral-muted: rgba(0, 0, 0, 0.10);
+    -color-neutral-subtle: rgba(0, 0, 0, 0.05);
+
+    -color-accent-fg: #1D5FD1;
+    -color-accent-emphasis: #2563EB;
+    -color-accent-muted: rgba(37, 99, 235, 0.40);
+    -color-accent-subtle: rgba(37, 99, 235, 0.12);
+
+    -color-success-fg: #0A7048;
+    -color-success-muted: rgba(10, 112, 72, 0.35);
+    -color-success-subtle: rgba(10, 112, 72, 0.12);
+    -color-danger-fg: #C62828;
+    -color-danger-muted: rgba(198, 40, 40, 0.35);
+    -color-danger-subtle: rgba(198, 40, 40, 0.12);
+    -color-warning-fg: #A84A06;
+    -color-warning-muted: rgba(168, 74, 6, 0.35);
+    -color-warning-subtle: rgba(168, 74, 6, 0.12);
+
+    -color-shadow-default: rgba(0, 0, 0, 0.18);
+
+    -app-caution: #CA8A04;
+    -app-info: #6D4FD8;
+    -app-primary: #17171A;
+    -app-on-primary: #FFFFFF;
+    -app-border-strong: rgba(0, 0, 0, 0.22);
+    -app-hatch: rgba(0, 0, 0, 0.06);
+    -app-scrim: rgba(0, 0, 0, 0.35);
+}

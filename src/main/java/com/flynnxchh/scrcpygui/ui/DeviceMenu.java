@@ -43,8 +43,6 @@ final class DeviceMenu {
         popup.setAutoHide(true);
         popup.setHideOnEscape(true);
         box.getStyleClass().add("device-menu");
-        // A popup has its own scene, so it doesn't inherit the main window's stylesheet.
-        box.getStylesheets().add(DeviceMenu.class.getResource("/com/flynnxchh/scrcpygui/styles.css").toExternalForm());
         popup.getContent().add(box);
     }
 
@@ -85,12 +83,12 @@ final class DeviceMenu {
         }
 
         box.getChildren().add(separator());
-        Button add = item("mdal-add", "Add device over Wi-Fi…", null, actions.addDevice());
+        Button add = item("fth-plus", "Add device over Wi-Fi…", null, actions.addDevice());
         add.setDisable(actions.addDevice() == null);
         String listText = listShown ? "Hide device list"
                 : devices.size() > COMPACT_COUNT ? "Show all devices (" + devices.size() + ")" : "Show device list";
         box.getChildren().addAll(add,
-                item("mdal-list", listText, listShown ? "mdal-chevron_left" : "mdal-chevron_right",
+                item("fth-list", listText, listShown ? "fth-chevron-left" : "fth-chevron-right",
                         actions.toggleDeviceList()));
 
         Bounds b = anchor.localToScreen(anchor.getBoundsInLocal());
@@ -100,7 +98,7 @@ final class DeviceMenu {
     }
 
     private Button deviceRow(Device d, boolean isSelected, ScrcpySession.State session, Consumer<Device> select) {
-        FontIcon icon = new FontIcon(d.wifi() ? "mdmz-wifi" : "mdmz-usb");
+        FontIcon icon = new FontIcon(d.wifi() ? "fth-wifi" : "fth-link-2");
         StackPane circle = new StackPane(icon);
         circle.getStyleClass().add("device-menu-icon");
         if (isSelected || session == ScrcpySession.State.RUNNING) {
@@ -119,7 +117,7 @@ final class DeviceMenu {
         HBox row = new HBox(10, circle, text);
         row.setAlignment(Pos.CENTER_LEFT);
         if (isSelected) {
-            FontIcon check = new FontIcon("mdal-check");
+            FontIcon check = new FontIcon("fth-check");
             check.getStyleClass().add("device-menu-check");
             row.getChildren().add(check);
         }

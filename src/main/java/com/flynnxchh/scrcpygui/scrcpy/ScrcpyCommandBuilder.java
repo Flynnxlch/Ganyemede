@@ -4,6 +4,10 @@ import com.flynnxchh.scrcpygui.adb.Device;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.AudioCodec;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.AudioSource;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.CaptureOrientation;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.GamepadMode;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.KeyboardMode;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.MouseMode;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.TextInputMode;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.VideoCodec;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.VideoSource;
 import java.nio.file.Path;
@@ -71,7 +75,23 @@ public final class ScrcpyCommandBuilder {
             }
         }
 
-        flag(a, !o.control(), "--no-control");
+        if (!o.control()) {
+            a.add("--no-control"); // already blocks all input, so the input flags would mean nothing
+        } else {
+            if (o.keyboard() != KeyboardMode.AUTOMATIC) {
+                a.add("--keyboard=" + o.keyboard().flag());
+            }
+            if (o.mouse() != MouseMode.AUTOMATIC) {
+                a.add("--mouse=" + o.mouse().flag());
+            }
+            if (o.gamepad() != GamepadMode.AUTOMATIC) {
+                a.add("--gamepad=" + o.gamepad().flag());
+            }
+            flag(a, o.textInput() == TextInputMode.PREFER_TEXT, "--prefer-text");
+            flag(a, o.textInput() == TextInputMode.RAW_KEY_EVENTS, "--raw-key-events");
+            flag(a, !o.clipboardAutosync(), "--no-clipboard-autosync");
+            flag(a, o.legacyPaste(), "--legacy-paste");
+        }
         flag(a, o.stayAwake(), "--stay-awake");
         flag(a, o.showTouches(), "--show-touches");
         flag(a, o.turnScreenOff(), "--turn-screen-off");

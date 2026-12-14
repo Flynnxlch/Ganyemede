@@ -97,7 +97,7 @@ final class DevicePanelController {
                 setGraphic(null);
                 return;
             }
-            icon.setIconLiteral(d.wifi() ? "mdmz-wifi" : "mdmz-usb");
+            icon.setIconLiteral(d.wifi() ? "fth-wifi" : "fth-link-2");
             name.setText(d.displayName());
             serial.setText(d.serial());
             boolean running = sessionState.apply(d.serial()) == ScrcpySession.State.RUNNING;

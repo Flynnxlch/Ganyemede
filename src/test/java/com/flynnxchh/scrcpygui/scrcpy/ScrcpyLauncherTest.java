@@ -314,4 +314,42 @@ class ScrcpyLauncherTest {
         await("SERIAL_A", State.RUNNING);
         assertTrue(launcher.recording("SERIAL_A").isEmpty());
     }
+
+    @Test
+    void history_newestFirst_withEndAndRawExitCode() throws Exception {
+        FakeProcess pa = new FakeProcess("");
+        fake.nextStart(pa).nextStart(new FakeProcess(""));
+        launcher.start(A, ScrcpyOptions.defaults());
+        launcher.start(B, ScrcpyOptions.defaults());
+        await("SERIAL_B", State.RUNNING);
+        pa.exit(-1073741515);
+        await("SERIAL_A", State.ERROR);
+
+        List<ScrcpyLauncher.HistoryEntry> h = launcher.history();
+
+        assertEquals(List.of("SERIAL_B", "SERIAL_A"), h.stream().map(ScrcpyLauncher.HistoryEntry::serial).toList());
+        assertEquals("Pixel 7", h.get(1).deviceName());
+        assertEquals(-1073741515, h.get(1).status().code().orElseThrow());
+        assertTrue(h.get(1).command().contains("--serial=SERIAL_A"));
+        assertEquals(h.get(1).duration(h.get(1).startedAt()), h.get(1).duration(h.get(1).startedAt().plusSeconds(99)),
+                "an ended session's duration is fixed");
+        assertTrue(h.get(0).endedAt().isEmpty());
+        assertEquals(Duration.ofSeconds(99), h.get(0).duration(h.get(0).startedAt().plusSeconds(99)));
+    }
+
+    @Test
+    void history_isCapped_butNeverDropsARunningSession() throws Exception {
+        fake.nextStart(new FakeProcess(""));
+        launcher.start(A, ScrcpyOptions.defaults());
+        await("SERIAL_A", State.RUNNING);
+        for (int i = 0; i < ScrcpyLauncher.HISTORY_SIZE + 5; i++) {
+            fake.nextStartFails(new IOException("no"));
+            launcher.start(B, ScrcpyOptions.defaults());
+        }
+
+        List<ScrcpyLauncher.HistoryEntry> h = launcher.history();
+
+        assertEquals(ScrcpyLauncher.HISTORY_SIZE, h.size());
+        assertEquals("SERIAL_A", h.get(h.size() - 1).serial());
+    }
 }

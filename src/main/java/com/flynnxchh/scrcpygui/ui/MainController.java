@@ -181,9 +181,6 @@ public class MainController {
         hideDevicesButton.setOnAction(e -> showDeviceList(false));
         infoMenu.setAutoHide(true);
         infoMenu.setHideOnEscape(true);
-        // A popup has its own scene, so it doesn't inherit the main window's stylesheet.
-        infoBox.getStylesheets().add(MainController.class.getResource("/com/flynnxchh/scrcpygui/styles.css")
-                .toExternalForm());
         infoMenu.getContent().add(infoBox);
         infoButton.setOnAction(e -> {
             Bounds b = infoButton.localToScreen(infoButton.getBoundsInLocal());
@@ -195,7 +192,7 @@ public class MainController {
             boolean show = !settingsPane.isVisible();
             settingsPane.setVisible(show);
             settingsPane.setManaged(show); // unmanaged = takes no width, so the center gets the space
-            settingsToggleIcon.setIconLiteral(show ? "mdal-chevron_right" : "mdal-chevron_left");
+            settingsToggleIcon.setIconLiteral(show ? "fth-chevron-right" : "fth-chevron-left");
             String text = show ? "Hide window settings" : "Show window settings";
             settingsToggleTip.setText(text);
             settingsToggle.setAccessibleText(text);
@@ -270,7 +267,7 @@ public class MainController {
         mainPage.setVisible(!show);
         rightPane.setVisible(!show);
         rightPane.setManaged(!show);
-        logsIcon.setIconLiteral(show ? "mdal-arrow_back" : "mdal-article");
+        logsIcon.setIconLiteral(show ? "fth-arrow-left" : "fth-file-text");
         String text = show ? "Back to main page" : "Logs";
         logsTip.setText(text);
         logsButton.setAccessibleText(text);
@@ -325,9 +322,9 @@ public class MainController {
         copyCommandButton.setDisable(!preview);
     }
 
-    /** {@code wanted}, minus what the device's Android version can't do (§10), plus the record file if armed. */
+    /** {@code wanted}, minus what the device can't do (§10: Android version, USB-only input), plus the record file if armed. */
     private ScrcpyOptions options(Device d, ScrcpyOptions wanted) {
-        ScrcpyOptions o = DeviceCapabilities.gate(wanted, d.sdkInt());
+        ScrcpyOptions o = DeviceCapabilities.gate(wanted, d);
         if (!recordArmed.contains(d.serial())) {
             return o;
         }

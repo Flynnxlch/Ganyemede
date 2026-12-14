@@ -24,7 +24,8 @@ class AppConfigTest {
 
         assertEquals(Optional.empty(), c.scrcpyDir());
         assertEquals(Optional.empty(), c.adbOverride());
-        assertEquals(Theme.LIGHT, c.theme());
+        assertEquals(Theme.DARK, c.theme());
+        assertFalse(c.reducedMotion());
     }
 
     @Test
@@ -35,7 +36,8 @@ class AppConfigTest {
         c.adbOverride(Path.of("C:/My Tools/adb.exe"));
         c.recordDir(Path.of("D:/Videos/scrcpy recordings"));
         c.screenshotDir(Path.of("D:/Pictures/scrcpy shots"));
-        c.theme(Theme.DARK);
+        c.theme(Theme.LIGHT); // a saved choice wins over the dark default
+        c.reducedMotion(true);
         c.save();
 
         AppConfig loaded = new AppConfig(base).load();
@@ -44,7 +46,8 @@ class AppConfigTest {
         assertEquals(c.adbOverride(), loaded.adbOverride());
         assertEquals(c.recordDir(), loaded.recordDir());
         assertEquals(c.screenshotDir(), loaded.screenshotDir());
-        assertEquals(Theme.DARK, loaded.theme());
+        assertEquals(Theme.LIGHT, loaded.theme());
+        assertTrue(loaded.reducedMotion());
     }
 
     @Test
@@ -86,7 +89,7 @@ class AppConfigTest {
             AppConfig c = new AppConfig(tmp).load();
 
             assertEquals(Optional.empty(), c.scrcpyDir(), corrupt);
-            assertEquals(Theme.LIGHT, c.theme(), corrupt);
+            assertEquals(Theme.DARK, c.theme(), corrupt);
         }
     }
 

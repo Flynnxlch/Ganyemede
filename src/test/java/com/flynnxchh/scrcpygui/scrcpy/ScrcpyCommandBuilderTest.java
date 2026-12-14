@@ -9,17 +9,25 @@ import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.AudioCodec;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.AudioSource;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.CameraFacing;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.CaptureOrientation;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.GamepadMode;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.KeyboardMode;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.MouseMode;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.RecordFormat;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.TextInputMode;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.VideoCodec;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.VideoSource;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -146,6 +154,53 @@ class ScrcpyCommandBuilderTest {
     }
 
     @Test
+    void inputModes_everyValue_automaticOmitted() {
+        for (KeyboardMode k : KeyboardMode.values()) {
+            assertEquals(k == KeyboardMode.AUTOMATIC ? List.of() : List.of("--keyboard=" + k.flag()),
+                    extra(b -> b.keyboard(k)));
+        }
+        for (MouseMode m : MouseMode.values()) {
+            assertEquals(m == MouseMode.AUTOMATIC ? List.of() : List.of("--mouse=" + m.flag()),
+                    extra(b -> b.mouse(m)));
+        }
+        for (GamepadMode g : GamepadMode.values()) {
+            assertEquals(g == GamepadMode.AUTOMATIC ? List.of() : List.of("--gamepad=" + g.flag()),
+                    extra(b -> b.gamepad(g)));
+        }
+    }
+
+    /** The help lists the accepted values per option, e.g. {@code "disabled", "uhid" and "aoa"}. */
+    @Test
+    void inputModeValues_areListedInPinnedHelp() throws Exception {
+        String help = Files.readString(Path.of("docs/scrcpy-help-v5.0.1.txt"));
+        Map<String, List<String>> sent = Map.of(
+                "keyboard", Stream.of(KeyboardMode.values()).skip(1).map(KeyboardMode::flag).toList(),
+                "mouse", Stream.of(MouseMode.values()).skip(1).map(MouseMode::flag).toList(),
+                "gamepad", Stream.of(GamepadMode.values()).skip(1).map(GamepadMode::flag).toList());
+        sent.forEach((option, values) -> {
+            Matcher m = Pattern.compile("--" + option + "=mode\\R.*\\R\\s+Possible values are ([^.]+)\\.").matcher(help);
+            assertTrue(m.find(), option);
+            assertEquals(Set.copyOf(values), Pattern.compile("\"(\\w+)\"").matcher(m.group(1)).results()
+                    .map(r -> r.group(1)).collect(Collectors.toSet()), option);
+        });
+    }
+
+    @Test
+    void textInputAndClipboard() {
+        assertEquals(List.of("--prefer-text"), extra(b -> b.textInput(TextInputMode.PREFER_TEXT)));
+        assertEquals(List.of("--raw-key-events"), extra(b -> b.textInput(TextInputMode.RAW_KEY_EVENTS)));
+        assertEquals(List.of("--no-clipboard-autosync"), extra(b -> b.clipboardAutosync(false)));
+        assertEquals(List.of("--legacy-paste"), extra(b -> b.legacyPaste(true)));
+    }
+
+    @Test
+    void controlOff_suppressesEveryInputFlag() {
+        assertEquals(List.of("--no-control"), extra(b -> b.control(false).keyboard(KeyboardMode.UHID).mouse(MouseMode.AOA)
+                .gamepad(GamepadMode.DISABLED).textInput(TextInputMode.RAW_KEY_EVENTS).clipboardAutosync(false)
+                .legacyPaste(true)));
+    }
+
+    @Test
     void windowToggles() {
         assertEquals(List.of("--always-on-top"), extra(b -> b.alwaysOnTop(true)));
         assertEquals(List.of("--fullscreen"), extra(b -> b.fullscreen(true)));
@@ -230,7 +285,9 @@ class ScrcpyCommandBuilderTest {
                 .turnScreenOff(true).powerOffOnClose(true).alwaysOnTop(true).fullscreen(true).borderless(true)
                 .windowPosition(OptionalInt.of(1), OptionalInt.of(2)).windowSize(3, 4)
                 .cameraFacing(CameraFacing.BACK).cameraSize("640x480").cameraFps(15)
-                .record(Path.of("x.mkv"), RecordFormat.MKV, true).build();
+                .record(Path.of("x.mkv"), RecordFormat.MKV, true).keyboard(KeyboardMode.UHID).mouse(MouseMode.AOA)
+                .gamepad(GamepadMode.DISABLED).textInput(TextInputMode.RAW_KEY_EVENTS).clipboardAutosync(false)
+                .legacyPaste(true).build();
         assertEquals(o, o.toBuilder().build());
     }
 

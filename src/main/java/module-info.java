@@ -4,7 +4,7 @@ module com.flynnxchh.scrcpygui {
     requires atlantafx.base;
     requires java.desktop;
     requires org.kordamp.ikonli.javafx;
-    requires org.kordamp.ikonli.material2;
+    requires org.kordamp.ikonli.feather;
 
     // JavaFX must be able to instantiate App, and FXML must reflect into controllers.
     exports com.flynnxchh.scrcpygui;

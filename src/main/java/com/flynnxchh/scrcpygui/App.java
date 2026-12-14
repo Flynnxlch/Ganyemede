@@ -25,6 +25,7 @@ import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Rectangle2D;
+import javafx.scene.image.Image;
 import javafx.stage.Screen;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
@@ -47,6 +48,7 @@ public class App extends Application {
     public void start(Stage stage) throws Exception {
         config = AppConfig.forUser().load();
         ThemeManager theme = new ThemeManager(config);
+        ThemeManager.loadFonts();
         theme.applySaved();
 
         FXMLLoader loader = new FXMLLoader(App.class.getResource("main.fxml"));
@@ -66,7 +68,10 @@ public class App extends Application {
         // default = 70 % of it, min = 40 % of it. The center column scrolls when the window is very small.
         Rectangle2D screen = Screen.getPrimary().getVisualBounds();
         Scene scene = new Scene(root, screen.getWidth() * 0.7, screen.getHeight() * 0.7);
-        scene.getStylesheets().add(App.class.getResource("styles.css").toExternalForm());
+        theme.attach(scene);
+        for (int size : new int[] {32, 256}) {
+            stage.getIcons().add(new Image(App.class.getResourceAsStream("icons/app-" + size + ".png")));
+        }
         stage.setTitle("scrcpy GUI");
         stage.setMinWidth(screen.getWidth() * 0.4);
         stage.setMinHeight(screen.getHeight() * 0.4);

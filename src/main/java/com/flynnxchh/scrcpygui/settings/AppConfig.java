@@ -25,7 +25,8 @@ public final class AppConfig {
     private Optional<Path> adbOverride = Optional.empty();
     private Optional<Path> recordDir = Optional.empty();
     private Optional<Path> screenshotDir = Optional.empty();
-    private Theme theme = Theme.LIGHT;
+    private Theme theme = Theme.DARK;
+    private boolean reducedMotion;
     private boolean wifiAutoReconnect;
     // host:port → the phone's serial ("" = not known yet), oldest first
     private final LinkedHashMap<String, String> wifiAddresses = new LinkedHashMap<>();
@@ -53,7 +54,8 @@ public final class AppConfig {
             adbOverride = path(p, "adbOverride");
             recordDir = path(p, "recordDir");
             screenshotDir = path(p, "screenshotDir");
-            theme = Theme.valueOf(p.getProperty("theme", Theme.LIGHT.name()));
+            theme = Theme.valueOf(p.getProperty("theme", Theme.DARK.name()));
+            reducedMotion = Boolean.parseBoolean(p.getProperty("reducedMotion"));
             wifiAutoReconnect = Boolean.parseBoolean(p.getProperty("wifi.autoReconnect"));
             wifiAddresses.clear();
             Arrays.stream(p.getProperty("wifi.addresses", "").split(","))
@@ -65,7 +67,8 @@ public final class AppConfig {
             // Malformed unicode escape, invalid path, unknown theme, unreadable file: start clean rather than crash.
             LOG.log(System.Logger.Level.WARNING, "Ignoring unreadable config " + file + ": " + e);
             scrcpyDir = adbOverride = recordDir = screenshotDir = Optional.empty();
-            theme = Theme.LIGHT;
+            theme = Theme.DARK;
+            reducedMotion = false;
             wifiAutoReconnect = false;
             wifiAddresses.clear();
         }
@@ -80,6 +83,7 @@ public final class AppConfig {
         recordDir.ifPresent(v -> p.setProperty("recordDir", v.toString()));
         screenshotDir.ifPresent(v -> p.setProperty("screenshotDir", v.toString()));
         p.setProperty("theme", theme.name());
+        p.setProperty("reducedMotion", Boolean.toString(reducedMotion));
         p.setProperty("wifi.autoReconnect", Boolean.toString(wifiAutoReconnect));
         if (!wifiAddresses.isEmpty()) {
             p.setProperty("wifi.addresses", String.join(",", wifiAddresses.entrySet().stream()
@@ -134,6 +138,9 @@ public final class AppConfig {
     public void screenshotDir(Path v) { screenshotDir = Optional.ofNullable(v); }
     public Theme theme() { return theme; }
     public void theme(Theme v) { theme = v; }
+    /** Turns every animation off (opt-in). */
+    public boolean reducedMotion() { return reducedMotion; }
+    public void reducedMotion(boolean v) { reducedMotion = v; }
     /** Reconnect the saved Wi-Fi addresses at startup (opt-in). */
     public boolean wifiAutoReconnect() { return wifiAutoReconnect; }
     public void wifiAutoReconnect(boolean v) { wifiAutoReconnect = v; }
