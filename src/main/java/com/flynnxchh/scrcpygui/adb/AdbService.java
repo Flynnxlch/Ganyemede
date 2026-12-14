@@ -18,6 +18,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -36,11 +37,12 @@ public final class AdbService {
 
     static final Duration KEY_TIMEOUT = Duration.ofSeconds(5);
     // A full-resolution PNG can take a few seconds to encode on slow phones, and longer over Wi-Fi.
+    static final Duration AUTH_TIMEOUT = Duration.ofSeconds(5);
     static final Duration SCREENSHOT_TIMEOUT = Duration.ofSeconds(15);
     private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
 
-    static final String CONFLICT_FIX = "Another adb version is running (often Android Studio's SDK adb), so the two "
-            + "adb servers keep replacing each other. Close Android Studio and other adb tools, then press Refresh.";
+    static final String CONFLICT_FIX = "Another adb version is running or existed, so the two "
+            + "adb servers keep replacing each other. Close the adb tools, then press Refresh.";
 
     private static final Pattern ROUTE = Pattern.compile("\\bdev (\\S+).*?\\bsrc (\\d{1,3}(?:\\.\\d{1,3}){3})");
     private static final Pattern MOBILE_DATA_DEV = Pattern.compile("rmnet.*|ccmni.*|v4-.*|lo|dummy.*");
@@ -99,13 +101,94 @@ public final class AdbService {
 
     /** {@code adb connect}. adb exits 0 even when it fails, so success is read from its message. */
     public String connectWifi(String hostPort) {
-        String out = run("Connect " + hostPort, NETWORK_TIMEOUT, "connect", hostPort).strip();
+        String out = withNetworkHint(() -> run("Connect " + hostPort, NETWORK_TIMEOUT, "connect", hostPort)).strip();
+        if (out.toLowerCase(Locale.ROOT).contains("failed to authenticate")) {
+            // Seen on a real phone: adb reports this early, then sign-in completes about 2 s later.
+            try {
+                run("Wait for sign-in", AUTH_TIMEOUT, "-s", hostPort, "wait-for-device");
+                return "connected to " + hostPort;
+            } catch (AdbException e) {
+                // not allowed on the phone yet: reported below with adb's own message
+            }
+        }
         // "connected to X" and "already connected to X" succeed; "failed/cannot/unable to connect" don't.
         if (!out.toLowerCase(Locale.ROOT).contains("connected to")) {
-            throw new AdbException("Could not connect to " + hostPort + ": " + firstLine(out)
-                    + ". Check the phone is on the same Wi-Fi and TCP/IP is enabled.");
+            String hint = networkHint(out);
+            throw new AdbException("Could not connect to " + hostPort + ": " + firstLine(out) + ". "
+                    + (hint.isEmpty() ? "Check the phone is on the same Wi-Fi and was set up with a USB cable." : hint));
         }
         return out;
+    }
+
+    /**
+     * {@link #connectWifi} right after {@link #enableTcpIp}: the phone's adb is restarting and refuses connections for
+     * a moment, so a refusal is retried. Any other failure is reported at once.
+     */
+    public String connectAfterRestart(String hostPort) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                Thread.sleep(1000); // first too: the old adb may still accept a connection it is about to drop
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new AdbException("Connecting to " + hostPort + " was interrupted.");
+            }
+            try {
+                return connectWifi(hostPort);
+            } catch (AdbException e) {
+                if (attempt == 3 || !e.getMessage().contains("refused")) {
+                    throw e;
+                }
+            }
+        }
+    }
+
+    /**
+     * Connects to a saved address only if the same phone answers there: on another network the IP may belong to a
+     * stranger's phone. A phone that can't be read (unauthorized, so not ours) or reports another serial is
+     * disconnected again. An empty {@code expectedSerial} accepts any authorized phone (trust on first use).
+     *
+     * @return the phone's serial ({@code ro.serialno})
+     */
+    // shortcut: the connect attempt still reaches whatever device holds that IP before the check; checking the
+    // PC's network (SSID or gateway) first would avoid that, add it if strangers seeing prompts becomes an issue.
+    public String reconnectIfSame(String hostPort, String expectedSerial) {
+        try {
+            connectWifi(hostPort);
+        } catch (AdbException e) {
+            disconnectQuietly(hostPort); // "failed to authenticate" leaves an unauthorized entry in adb's list
+            throw e;
+        }
+        Optional<String> serial;
+        try {
+            serial = phoneSerial(hostPort);
+        } catch (AdbException e) {
+            serial = Optional.empty();
+        }
+        if (serial.isEmpty() || (!expectedSerial.isEmpty() && !serial.get().equals(expectedSerial))) {
+            disconnectQuietly(hostPort);
+            throw new AdbException("A different or unauthorized phone answers at " + hostPort
+                    + " (another network?), so it was disconnected.");
+        }
+        return serial.get();
+    }
+
+    private void disconnectQuietly(String hostPort) {
+        try {
+            disconnectWifi(hostPort);
+        } catch (AdbException ignored) {
+            // the caller's own error is the message that matters
+        }
+    }
+
+    /** The phone's own serial ({@code ro.serialno}), the same one it shows over USB; empty if unset. */
+    public Optional<String> phoneSerial(String serial) {
+        return parseGetprop(run("Read serial", DETAILS_TIMEOUT, "-s", serial, "shell", "getprop ro.serialno"), 1)
+                .get(0);
+    }
+
+    /** {@code adb -s <serial> usb}: the phone stops listening on TCP (closes port 5555 opened by {@code tcpip}). */
+    public String disableTcpIp(String serial) {
+        return run("Turn TCP/IP off", NETWORK_TIMEOUT, "-s", serial, "usb").strip();
     }
 
     /**
@@ -113,13 +196,50 @@ public final class AdbService {
      * phone by itself (mDNS) whenever Wireless debugging is on. Success is read from the message, like connect.
      */
     public String pair(String hostPort, String code) {
-        String out = run("Pair with " + hostPort, NETWORK_TIMEOUT, "pair", hostPort, code).strip();
+        String out = withNetworkHint(() -> run("Pair with " + hostPort, NETWORK_TIMEOUT, "pair", hostPort, code))
+                .strip();
         if (!out.toLowerCase(Locale.ROOT).contains("successfully paired")) {
-            throw new AdbException("Could not pair with " + hostPort + ": " + firstLine(out)
-                    + ". Check the code and the pairing address on the phone's \"Pair device with pairing code\" "
-                    + "screen; they change each time it opens.");
+            String hint = networkHint(out);
+            throw new AdbException("Could not pair with " + hostPort + ": " + firstLine(out) + ". "
+                    + (hint.isEmpty() ? "Check the code and the pairing address on the phone's \"Pair device with "
+                    + "pairing code\" screen; they change each time it opens." : hint));
         }
         return out;
+    }
+
+    /** Adds {@link #networkHint} to a timeout thrown by {@link #run}. */
+    private static String withNetworkHint(Supplier<String> call) {
+        try {
+            return call.get();
+        } catch (AdbException e) {
+            String hint = networkHint(e.getMessage());
+            throw hint.isEmpty() ? e : new AdbException(e.getMessage() + " " + hint);
+        }
+    }
+
+    /**
+     * Explains a failed network connect from adb's Windows socket error (codes captured from the bundled adb, see
+     * {@code samples/adb-connect-*.txt}); empty when the output isn't a known network error.
+     */
+    static String networkHint(String adbOutput) {
+        String s = adbOutput.toLowerCase(Locale.ROOT);
+        if (s.contains("failed to authenticate")) {
+            return "The phone answered but hasn't allowed this PC: unlock it, accept \"Allow USB debugging\", then "
+                    + "press Connect again.";
+        }
+        if (s.contains("(10060)") || s.contains("timed out")) {
+            return "No answer from the phone: this Wi-Fi may block devices from reaching each other (common on "
+                    + "cafe, hotel or guest Wi-Fi). Try a phone or PC hotspot instead.";
+        }
+        if (s.contains("(10061)") || s.contains("refused")) {
+            return "The phone isn't listening on that port: set it up with a USB cable again, or use the IP:port shown under "
+                    + "Wireless debugging.";
+        }
+        if (s.contains("(10051)") || s.contains("(10065)") || s.contains("unreachable")) {
+            return "The PC can't reach that address: wake the phone and try again, and check both are on the same "
+                    + "network. Some shared Wi-Fi also blocks devices from reaching each other.";
+        }
+        return "";
     }
 
     /** {@code adb disconnect}. */

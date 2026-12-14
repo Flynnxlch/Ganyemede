@@ -17,7 +17,8 @@ import com.flynnxchh.scrcpygui.util.ToolPaths;
 import com.flynnxchh.scrcpygui.util.ToolValidator;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
-import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javafx.application.Application;
@@ -126,20 +127,37 @@ public class App extends Application {
         startLauncher(resolved);
         controller.log().info("Watching for devices with " + config.effectiveAdb(resolved));
         if (config.wifiAutoReconnect() && !config.wifiAddresses().isEmpty()) {
-            reconnectWifi(adb, watcher, config.wifiAddresses());
+            reconnectWifi(adb, watcher);
         }
     }
 
-    /** Opt-in (Wi-Fi dialog): adb forgets {@code adb connect} targets when its server restarts, e.g. after a reboot. */
-    private void reconnectWifi(AdbService adb, DeviceWatcher w, List<String> addresses) {
+    /**
+     * Opt-in (Wi-Fi dialog): adb forgets {@code adb connect} targets when its server restarts, e.g. after a reboot.
+     * Only the phone saved for each address is kept connected (see {@link AdbService#reconnectIfSame}).
+     */
+    private void reconnectWifi(AdbService adb, DeviceWatcher w) {
         LogPanel log = controller.log();
+        Map<String, String> saved = new LinkedHashMap<>();
+        config.wifiAddresses().forEach(hp -> saved.put(hp, config.wifiSerial(hp)));
         Thread.ofVirtual().start(() -> {
-            for (String hp : addresses) {
+            for (var e : saved.entrySet()) {
+                String hp = e.getKey();
                 try {
-                    log.ok("Reconnected: " + adb.connectWifi(hp));
-                } catch (AdbException e) {
-                    // info, not warn: a phone that's off or away is normal and shouldn't pop the log open.
-                    log.info("Could not reconnect " + hp + " (phone off, asleep, rebooted or on another network).");
+                    String serial = adb.reconnectIfSame(hp, e.getValue());
+                    log.ok("Reconnected " + hp + " (" + serial + ")");
+                    if (e.getValue().isEmpty()) { // trust on first use: remember which phone this address is
+                        Platform.runLater(() -> {
+                            config.rememberWifiAddress(hp, serial);
+                            try {
+                                config.save();
+                            } catch (UncheckedIOException ex) {
+                                log.warn("Could not save the Wi-Fi phone's serial: " + ex.getMessage());
+                            }
+                        });
+                    }
+                } catch (AdbException ex) {
+                    // info, not warn: a phone that's off or away is normal and shouldn't mark the log.
+                    log.info("Could not reconnect " + hp + ": " + ex.getMessage());
                 }
             }
             w.refreshNow();

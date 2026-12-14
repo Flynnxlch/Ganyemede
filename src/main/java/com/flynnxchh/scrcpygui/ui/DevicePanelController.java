@@ -7,6 +7,7 @@ import com.flynnxchh.scrcpygui.scrcpy.ScrcpySession;
 import java.util.function.Function;
 import java.util.List;
 import javafx.beans.property.ReadOnlyObjectProperty;
+import javafx.collections.ObservableList;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
@@ -44,6 +45,11 @@ final class DevicePanelController {
 
     List<Device> devices() {
         return List.copyOf(list.getItems());
+    }
+
+    /** Live view of the list, for a window that stays open while phones come and go. */
+    ObservableList<Device> liveDevices() {
+        return list.getItems();
     }
 
     /** Replaces the list; the same serial stays selected, or the selection clears if it disconnected. */

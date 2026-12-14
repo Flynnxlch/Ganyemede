@@ -219,7 +219,7 @@ public class MainController {
             watcher.refreshNow();
         });
         addDevice = () -> new WifiDialog(adb, config, logPanel, watcher::refreshNow)
-                .show(devicesButton.getScene().getWindow(), devicePanel.devices());
+                .show(devicesButton.getScene().getWindow(), devicePanel.liveDevices());
         refreshButton.setDisable(false);
         refreshSession();
     }

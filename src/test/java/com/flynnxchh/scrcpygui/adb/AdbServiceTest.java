@@ -108,6 +108,100 @@ class AdbServiceTest {
     }
 
     @Test
+    void connect_realWindowsErrors_explainTheNetwork() throws Exception {
+        for (var c : List.of(List.of("adb-connect-timeout.txt", "block devices from reaching each other"),
+                List.of("adb-connect-refused.txt", "isn't listening on that port"),
+                List.of("adb-connect-unreachable.txt", "check both are on the same network"),
+                List.of("adb-connect-unauthorized.txt", "accept \"Allow USB debugging\""))) {
+            fake.whenArgs(List.of("connect", "192.168.1.99:5555"), ok(AdbParserTest.sample(c.get(0))));
+
+            String msg = assertThrows(AdbException.class, () -> adb.connectWifi("192.168.1.99:5555")).getMessage();
+            assertTrue(msg.contains(c.get(1)), msg);
+        }
+        assertEquals("", AdbService.networkHint("unable to connect to 192.168.1.99:5555"));
+    }
+
+    @Test
+    void connect_lateSignIn_succeeds() throws Exception {
+        fake.whenArgs(List.of("connect", "192.168.1.99:5555"), ok(AdbParserTest.sample("adb-connect-unauthorized.txt")))
+                .whenArgs(List.of("-s", "192.168.1.99:5555", "wait-for-device"), ok(""));
+
+        assertEquals("connected to 192.168.1.99:5555", adb.connectWifi("192.168.1.99:5555"));
+    }
+
+    @Test
+    void connectAfterRestart_retriesOnlyWhenRefused() throws Exception {
+        fake.whenArgs(List.of("connect", "192.168.1.99:5555"), ok(AdbParserTest.sample("adb-connect-refused.txt")));
+        assertThrows(AdbException.class, () -> adb.connectAfterRestart("192.168.1.99:5555"));
+        assertEquals(3, fake.calls.size());
+
+        fake.calls.clear();
+        fake.whenArgs(List.of("connect", "192.168.1.99:5555"), ok(AdbParserTest.sample("adb-connect-timeout.txt")));
+        assertThrows(AdbException.class, () -> adb.connectAfterRestart("192.168.1.99:5555"));
+        assertEquals(1, fake.calls.size());
+    }
+
+    @Test
+    void connect_processTimeout_suggestsIsolation() {
+        fake.whenArgs(List.of("connect", "192.168.1.99:5555"), new ProcessResult(-1, "", "", true));
+
+        String msg = assertThrows(AdbException.class, () -> adb.connectWifi("192.168.1.99:5555")).getMessage();
+        assertTrue(msg.contains("timed out") && msg.contains("block devices from reaching each other"), msg);
+    }
+
+    @Test
+    void disableTcpIp_runsAdbUsb() {
+        fake.whenArgs(List.of("-s", "192.168.1.25:5555", "usb"), ok("restarting in USB mode\n"));
+
+        assertEquals("restarting in USB mode", adb.disableTcpIp("192.168.1.25:5555"));
+    }
+
+    @Test
+    void reconnectIfSame_keepsTheSamePhone() {
+        stubReconnect(ok("R58N12ABCDE\n"));
+
+        assertEquals("R58N12ABCDE", adb.reconnectIfSame("192.168.1.25:5555", "R58N12ABCDE"));
+        assertTrue(fake.calls.stream().noneMatch(c -> c.command().contains("disconnect")));
+    }
+
+    @Test
+    void reconnectIfSame_unknownSerial_learnsIt() {
+        stubReconnect(ok("R58N12ABCDE\n"));
+
+        assertEquals("R58N12ABCDE", adb.reconnectIfSame("192.168.1.25:5555", ""));
+    }
+
+    @Test
+    void reconnectIfSame_otherOrUnauthorizedPhone_disconnects() {
+        for (ProcessResult serial : List.of(ok("STRANGER01\n"),
+                new ProcessResult(1, "", "error: device unauthorized.\n", false))) {
+            fake.calls.clear();
+            stubReconnect(serial);
+
+            String msg = assertThrows(AdbException.class,
+                    () -> adb.reconnectIfSame("192.168.1.25:5555", "R58N12ABCDE")).getMessage();
+            assertTrue(msg.contains("different or unauthorized phone"), msg);
+            assertTrue(fake.calls.stream().anyMatch(c -> c.command().equals(
+                    List.of(ADB.toString(), "disconnect", "192.168.1.25:5555"))), "disconnected");
+        }
+    }
+
+    @Test
+    void reconnectIfSame_failedAuthentication_removesTheEntry() throws Exception {
+        fake.whenArgs(List.of("connect", "192.168.1.99:5555"),
+                ok(AdbParserTest.sample("adb-connect-unauthorized.txt")));
+
+        assertThrows(AdbException.class, () -> adb.reconnectIfSame("192.168.1.99:5555", "R58N12ABCDE"));
+        assertEquals(List.of(ADB.toString(), "disconnect", "192.168.1.99:5555"), fake.calls.getLast().command());
+    }
+
+    private void stubReconnect(ProcessResult serial) {
+        fake.whenArgs(List.of("connect", "192.168.1.25:5555"), ok("connected to 192.168.1.25:5555\n"))
+                .whenArgs(List.of("-s", "192.168.1.25:5555", "shell", "getprop ro.serialno"), serial)
+                .whenArgs(List.of("disconnect", "192.168.1.25:5555"), ok("disconnected 192.168.1.25:5555\n"));
+    }
+
+    @Test
     void pair_exactArgumentsAndSuccess() {
         fake.whenArgs(List.of("pair", "192.168.1.25:37099", "123456"),
                 ok("Successfully paired to 192.168.1.25:37099 [guid=adb-R58N12ABCDE-AbCdEf]\n"));
@@ -141,7 +235,7 @@ class AdbServiceTest {
                 "adb server version (40) doesn't match this client (41); killing...\n", false));
 
         String msg = assertThrows(AdbException.class, adb::listDevices).getMessage();
-        assertTrue(msg.contains("Android Studio") && msg.contains("doesn't match this client"), msg);
+        assertTrue(msg.contains("Close the adb tools") && msg.contains("doesn't match this client"), msg);
     }
 
     // ---- screenshots and key events (Phase 5) ----

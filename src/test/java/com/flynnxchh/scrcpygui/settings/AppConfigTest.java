@@ -51,22 +51,31 @@ class AppConfigTest {
     void wifiOptions_offByDefault_andRoundTrip() {
         AppConfig c = new AppConfig(tmp).load();
         assertFalse(c.wifiAutoReconnect());
-        assertFalse(c.wirelessPairing());
         assertEquals(List.of(), c.wifiAddresses());
 
         c.wifiAutoReconnect(true);
-        c.wirelessPairing(true);
-        c.rememberWifiAddress("192.168.1.25:5555");
-        c.rememberWifiAddress("192.168.1.30:5555");
-        c.rememberWifiAddress("192.168.1.25:5555"); // no duplicate
+        c.rememberWifiAddress("192.168.1.25:5555", "R58N12ABCDE");
+        c.rememberWifiAddress("192.168.1.30:5555", "");
+        c.rememberWifiAddress("192.168.1.25:5555", ""); // no duplicate, keeps the known serial
         c.forgetWifiAddress("192.168.1.30:5555");
-        c.rememberWifiAddress("[fe80::1]:5555");
+        c.rememberWifiAddress("[fe80::1]:5555", "");
         c.save();
 
         AppConfig loaded = new AppConfig(tmp).load();
         assertTrue(loaded.wifiAutoReconnect());
-        assertTrue(loaded.wirelessPairing());
         assertEquals(List.of("192.168.1.25:5555", "[fe80::1]:5555"), loaded.wifiAddresses());
+        assertEquals("R58N12ABCDE", loaded.wifiSerial("192.168.1.25:5555"));
+        assertEquals("", loaded.wifiSerial("[fe80::1]:5555"));
+    }
+
+    @Test
+    void wifiAddresses_oldFormatWithoutSerialsStillLoads() throws IOException {
+        Files.writeString(tmp.resolve("config.properties"), "wifi.addresses=192.168.1.25:5555,[fe80::1]:5555\n");
+
+        AppConfig c = new AppConfig(tmp).load();
+
+        assertEquals(List.of("192.168.1.25:5555", "[fe80::1]:5555"), c.wifiAddresses());
+        assertEquals("", c.wifiSerial("192.168.1.25:5555"));
     }
 
     @Test

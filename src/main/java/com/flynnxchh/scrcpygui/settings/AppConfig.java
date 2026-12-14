@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
@@ -27,8 +27,8 @@ public final class AppConfig {
     private Optional<Path> screenshotDir = Optional.empty();
     private Theme theme = Theme.LIGHT;
     private boolean wifiAutoReconnect;
-    private boolean wirelessPairing;
-    private final LinkedHashSet<String> wifiAddresses = new LinkedHashSet<>(); // host:port, oldest first
+    // host:port → the phone's serial ("" = not known yet), oldest first
+    private final LinkedHashMap<String, String> wifiAddresses = new LinkedHashMap<>();
 
     public AppConfig(Path baseDir) {
         this.file = baseDir.resolve("config.properties");
@@ -55,16 +55,18 @@ public final class AppConfig {
             screenshotDir = path(p, "screenshotDir");
             theme = Theme.valueOf(p.getProperty("theme", Theme.LIGHT.name()));
             wifiAutoReconnect = Boolean.parseBoolean(p.getProperty("wifi.autoReconnect"));
-            wirelessPairing = Boolean.parseBoolean(p.getProperty("wifi.pairing"));
             wifiAddresses.clear();
             Arrays.stream(p.getProperty("wifi.addresses", "").split(","))
-                    .map(String::strip).filter(a -> !a.isEmpty()).forEach(wifiAddresses::add);
+                    .map(String::strip).filter(a -> !a.isEmpty()).forEach(a -> {
+                        int eq = a.indexOf('='); // "host:port=serial"; older files have no serial
+                        wifiAddresses.put(eq < 0 ? a : a.substring(0, eq), eq < 0 ? "" : a.substring(eq + 1));
+                    });
         } catch (IOException | RuntimeException e) {
             // Malformed unicode escape, invalid path, unknown theme, unreadable file: start clean rather than crash.
             LOG.log(System.Logger.Level.WARNING, "Ignoring unreadable config " + file + ": " + e);
             scrcpyDir = adbOverride = recordDir = screenshotDir = Optional.empty();
             theme = Theme.LIGHT;
-            wifiAutoReconnect = wirelessPairing = false;
+            wifiAutoReconnect = false;
             wifiAddresses.clear();
         }
         return this;
@@ -79,9 +81,9 @@ public final class AppConfig {
         screenshotDir.ifPresent(v -> p.setProperty("screenshotDir", v.toString()));
         p.setProperty("theme", theme.name());
         p.setProperty("wifi.autoReconnect", Boolean.toString(wifiAutoReconnect));
-        p.setProperty("wifi.pairing", Boolean.toString(wirelessPairing));
         if (!wifiAddresses.isEmpty()) {
-            p.setProperty("wifi.addresses", String.join(",", wifiAddresses));
+            p.setProperty("wifi.addresses", String.join(",", wifiAddresses.entrySet().stream()
+                    .map(e -> e.getValue().isEmpty() ? e.getKey() : e.getKey() + "=" + e.getValue()).toList()));
         }
         try {
             Files.createDirectories(file.getParent());
@@ -135,11 +137,13 @@ public final class AppConfig {
     /** Reconnect the saved Wi-Fi addresses at startup (opt-in). */
     public boolean wifiAutoReconnect() { return wifiAutoReconnect; }
     public void wifiAutoReconnect(boolean v) { wifiAutoReconnect = v; }
-    /** Show the Wireless debugging pairing section (opt-in). */
-    public boolean wirelessPairing() { return wirelessPairing; }
-    public void wirelessPairing(boolean v) { wirelessPairing = v; }
     /** Wi-Fi addresses that connected successfully and weren't disconnected by the user. */
-    public List<String> wifiAddresses() { return List.copyOf(wifiAddresses); }
-    public void rememberWifiAddress(String hostPort) { wifiAddresses.add(hostPort); }
+    public List<String> wifiAddresses() { return List.copyOf(wifiAddresses.keySet()); }
+    /** The serial of the phone last seen at {@code hostPort}; empty if not known. */
+    public String wifiSerial(String hostPort) { return wifiAddresses.getOrDefault(hostPort, ""); }
+    /** An empty {@code serial} keeps the one already known. */
+    public void rememberWifiAddress(String hostPort, String serial) {
+        wifiAddresses.merge(hostPort, serial, (old, now) -> now.isEmpty() ? old : now);
+    }
     public void forgetWifiAddress(String hostPort) { wifiAddresses.remove(hostPort); }
 }
