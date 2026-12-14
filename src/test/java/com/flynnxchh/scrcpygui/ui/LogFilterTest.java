@@ -18,16 +18,23 @@ class LogFilterTest {
 
     @Test
     void level_checksTheTagPosition_notTheMessage() {
-        LogFilter okOnly = new LogFilter("[OK]", "");
+        LogFilter okOnly = new LogFilter("[OK]", "", "");
         assertTrue(okOnly.matches(OK));
         assertFalse(okOnly.matches(ERROR), "[OK] inside the message must not count");
-        assertTrue(new LogFilter("[ERROR]", "").matches(ERROR));
+        assertTrue(new LogFilter("[ERROR]", "", "").matches(ERROR));
     }
 
     @Test
     void text_isCaseInsensitive_andCombinesWithLevel() {
-        assertTrue(new LogFilter("", "  galaxy ").matches(OK));
-        assertFalse(new LogFilter("", "pixel").matches(OK));
-        assertFalse(new LogFilter("[ERROR]", "galaxy").matches(OK));
+        assertTrue(new LogFilter("", "", "  galaxy ").matches(OK));
+        assertFalse(new LogFilter("", "", "pixel").matches(OK));
+        assertFalse(new LogFilter("[ERROR]", "", "galaxy").matches(OK));
+    }
+
+    @Test
+    void serialFilter_keepsOnlyThatPhonesLines() {
+        LogFilter f = new LogFilter("", "SERIAL_A", "");
+        assertTrue(f.matches("10:00:00  [INFO]  [SERIAL_A] scrcpy started"));
+        assertFalse(f.matches("10:00:00  [INFO]  [SERIAL_B] scrcpy started"));
     }
 }

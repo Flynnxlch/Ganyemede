@@ -57,7 +57,7 @@ public class App extends Application {
         Parent root = loader.load();
         controller = loader.getController();
         dialogs = new Dialogs(stage, config, validator, controller.log(), this::runSelfCheck);
-        controller.init(dialogs::showToolPaths, () -> dialogs.showSaveFolders(controller::mediaFoldersChanged), () -> {
+        controller.init(dialogs, () -> {
             try {
                 theme.toggle();
                 controller.log().ok("Theme switched to " + config.theme().name().toLowerCase() + " and saved.");
@@ -129,7 +129,8 @@ public class App extends Application {
     private void startWatcher(ToolPaths.Resolved resolved) {
         stopWatcher();
         AdbService adb = new AdbService(runner, config.effectiveAdb(resolved), resolved.scrcpyDir());
-        watcher = new DeviceWatcher(adb, controller.log(), Platform::runLater, controller::showDevices);
+        watcher = new DeviceWatcher(adb, controller.log(), Platform::runLater, controller::showDevices,
+                controller::onAdbError);
         controller.attachAdb(adb, watcher, config);
         watcher.start();
         startLauncher(resolved);

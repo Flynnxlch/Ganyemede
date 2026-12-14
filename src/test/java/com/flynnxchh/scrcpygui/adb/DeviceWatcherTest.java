@@ -118,6 +118,17 @@ class DeviceWatcherTest {
     }
 
     @Test
+    void newError_isAlsoReported_once() {
+        List<String> errors = new ArrayList<>();
+        DeviceWatcher w = new DeviceWatcher(new AdbService(fake, AdbServiceTest.ADB, AdbServiceTest.DIR), log,
+                Runnable::run, published::add, errors::add);
+        fake.whenArgs(DEVICES, new ProcessResult(-1, "", "", true));
+        w.pollOnce();
+        w.pollOnce();
+        assertEquals(List.of("List devices timed out after 6 s."), errors);
+    }
+
+    @Test
     void stopped_publishesNothing() {
         fake.whenArgs(DEVICES, ok(HEADER + PHONE));
         watcher.stop();

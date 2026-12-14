@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
+<?import com.flynnxchh.scrcpygui.ui.SessionList?>
 <?import javafx.scene.control.Hyperlink?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
@@ -21,7 +22,7 @@
     </HBox>
     <StackPane VBox.vgrow="ALWAYS" minHeight="0">
         <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="edge-to-edge, clear-scroll">
-            <VBox fx:id="rowBox" accessibleRole="LIST_VIEW" accessibleText="Recent sessions"/>
+            <SessionList fx:id="list" accessibleText="Recent sessions"/>
         </ScrollPane>
         <VBox fx:id="empty" styleClass="hatched, empty-state">
             <Label text="No sessions yet" styleClass="row-subtitle"/>

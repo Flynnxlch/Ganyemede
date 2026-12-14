@@ -110,7 +110,7 @@ final class WifiDialog {
         HBox.setHgrow(address, Priority.ALWAYS);
         HBox.setHgrow(pairAddress, Priority.ALWAYS);
         for (Button b : List.of(setUp, connect, pair)) {
-            b.getStyleClass().add(Styles.ACCENT);
+            b.getStyleClass().add("btn-primary");
             b.setMinWidth(Region.USE_PREF_SIZE);
         }
         setUp.setOnAction(e -> setUpAndConnect());
@@ -132,7 +132,7 @@ final class WifiDialog {
         });
 
         for (Button b : List.of(disconnect, turnOff)) {
-            b.getStyleClass().add(Styles.BUTTON_OUTLINED);
+            b.getStyleClass().add("btn-outline");
         }
         disconnect.setOnAction(e -> {
             String serial = connected.getValue().serial();
@@ -163,15 +163,13 @@ final class WifiDialog {
         devices.addListener(onDevices);
         dialog.setOnHidden(e -> devices.removeListener(onDevices));
 
-        dialog.initOwner(owner);
-        dialog.setTitle("Connect over Wi-Fi");
-        dialog.setHeaderText("The phone and this PC must be on the same Wi-Fi network.");
+        Dialogs.frame(dialog, owner, "Connect over Wi-Fi", "The phone and this PC must be on the same Wi-Fi network.");
         dialog.getDialogPane().setContent(new VBox(10,
                 connectTitle, methodRow, usbRow, ipRow, pairRow, methodHint, publicWifi,
                 connectedTitle, connected, new HBox(8, disconnect, turnOff), connectedHint,
                 autoReconnect, status));
         dialog.getDialogPane().setPrefWidth(640);
-        dialog.getDialogPane().getButtonTypes().setAll(ButtonType.CLOSE);
+        Dialogs.buttons(dialog, ButtonType.CLOSE);
         method.setValue(Method.USB);
         showDevices(devices);
         dialog.show();

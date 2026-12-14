@@ -68,6 +68,9 @@
 
 /* Behaviour buttons: gray when off; the theme paints the selected (on) state with its accent color. */
 .behaviour-box .toggle-button {
+    -fx-min-height: 36;
+    -fx-background-radius: 999;
+    -fx-border-radius: 999;
     -color-button-bg: -color-neutral-muted;
 }
 
@@ -269,6 +272,10 @@
     -fx-text-fill: -app-on-primary;
     -fx-background-color: -app-primary;
     -fx-background-insets: 0;
+}
+
+.btn-primary .ikonli-font-icon {
+    -fx-icon-color: -app-on-primary;
 }
 
 .btn-primary:hover {
@@ -531,6 +538,98 @@
 .command-pill:focus-within {
     -fx-background-color: -color-accent-emphasis, -color-bg-inset;
     -fx-background-insets: 0, 2;
+}
+
+.text-field,
+.text-area {
+    -fx-background-color: -color-border-default, -color-bg-inset;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 16, 15;
+    -fx-border-color: transparent;
+}
+
+.text-field {
+    -fx-min-height: 40;
+}
+
+.text-field:focused,
+.text-area:focused {
+    -fx-background-color: -color-accent-emphasis, -color-bg-inset;
+    -fx-background-insets: 0, 2;
+}
+
+.spinner > .text-field {
+    -fx-min-height: 36;
+    -fx-background-radius: 16 0 0 16, 15 0 0 15;
+}
+
+/* Settings → Input while Control device is off */
+.input-box.hatched {
+    -fx-padding: 12;
+}
+
+/* Log lines (Logs page) */
+.log-area.list-view {
+    -color-cell-bg: transparent;
+    -color-cell-bg-odd: transparent;
+    -color-cell-border: transparent;
+    -fx-border-color: transparent;
+}
+
+.log-area .list-cell {
+    -fx-cell-size: 0;
+    -fx-padding: 2 4 2 4;
+    -fx-font-family: "Consolas", monospace;
+}
+
+.log-area .list-cell:warning { -fx-text-fill: -color-warning-fg; }
+.log-area .list-cell:error { -fx-text-fill: -color-danger-fg; }
+
+/* Library tiles */
+.media-tile {
+    -fx-padding: 12;
+}
+
+.media-preview {
+    -fx-background-color: -color-bg-subtle;
+    -fx-background-radius: 10;
+}
+
+.media-preview .ikonli-font-icon {
+    -fx-icon-color: -color-fg-subtle;
+    -fx-icon-size: 28;
+}
+
+.media-name {
+    -fx-font-family: "Inter Tabular Medium";
+    -fx-font-size: 13px;
+}
+
+/* Dialogs (§6.9). The outer 32 px of the transparent window are for the shadow. */
+.scrim {
+    -fx-background-color: -app-scrim;
+}
+
+.dialog-pane.app-dialog {
+    -fx-max-width: 720;
+    -fx-padding: 56;
+    -fx-background-color: -color-border-default, -color-bg-overlay;
+    -fx-background-insets: 32, 33;
+    -fx-background-radius: 24, 23;
+    -fx-effect: dropshadow(gaussian, -color-shadow-default, 32, 0.2, 0, 8);
+}
+
+.dialog-pane.app-dialog > .content {
+    -fx-padding: 16 0 0 0;
+}
+
+.dialog-pane.app-dialog > .button-bar > .container {
+    -fx-padding: 24 0 0 0;
+}
+
+.credits {
+    -fx-hgap: 24;
+    -fx-vgap: 8;
 }
 
 .clear-scroll,

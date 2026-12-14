@@ -18,6 +18,7 @@ import com.flynnxchh.scrcpygui.settings.AppConfig;
 import com.flynnxchh.scrcpygui.settings.SettingsStore;
 import com.flynnxchh.scrcpygui.settings.Theme;
 import com.flynnxchh.scrcpygui.ui.DeviceStatus.Pending;
+import com.flynnxchh.scrcpygui.util.ErrorDiagnostics;
 import com.flynnxchh.scrcpygui.util.MediaFileNames;
 import com.flynnxchh.scrcpygui.util.ToolValidator;
 import java.io.UncheckedIOException;
@@ -70,8 +71,11 @@ public class MainController {
 
     @FXML private StackPane root;
     @FXML private Button navDevices;
+    @FXML private Button navSessions;
+    @FXML private Button navLibrary;
     @FXML private Button navLogs;
     @FXML private Button navSettings;
+    @FXML private Button navAbout;
     @FXML private Label pageTitle;
     @FXML private HBox searchBox;
     @FXML private TextField search;
@@ -79,6 +83,8 @@ public class MainController {
     @FXML private Button themeButton;
     @FXML private FontIcon themeIcon;
     @FXML private Node devicesPage;
+    @FXML private Node sessions;
+    @FXML private Node library;
     @FXML private Node settings;
     @FXML private LogPanel logPanel;
     @FXML private ToastHost toasts;
@@ -88,6 +94,8 @@ public class MainController {
     @FXML private QuickActionsController quickController;
     @FXML private StreamCardController streamController;
     @FXML private RecentSessionsController recentController;
+    @FXML private SessionsController sessionsController;
+    @FXML private LibraryController libraryController;
     @FXML private SettingsPanelController settingsController;
 
     private ScrcpyLauncher launcher; // null while the tools aren't valid
@@ -96,6 +104,8 @@ public class MainController {
     private Runnable refreshDevices; // same
     private SettingsStore store; // set by init()
     private AppConfig config; // set by init()
+    private Dialogs dialogs; // set by init()
+    private final ErrorDiagnostics diagnostics = new ErrorDiagnostics();
     /** Actions the user started that haven't finished, per serial: shown instead of the real status. */
     private final Map<String, Pending> pending = new HashMap<>();
     /** Failures still shown as "Error", per serial; the timer ends it. */
@@ -119,6 +129,11 @@ public class MainController {
         root.heightProperty().addListener((o, a, h) ->
                 root.pseudoClassStateChanged(COMPACT, h.doubleValue() < COMPACT_HEIGHT));
         navDevices.setOnAction(e -> showPage(navDevices, devicesPage));
+        navSessions.setOnAction(e -> showPage(navSessions, sessions));
+        navLibrary.setOnAction(e -> {
+            showPage(navLibrary, library);
+            libraryController.reload();
+        });
         navLogs.setOnAction(e -> showPage(navLogs, logPanel));
         navSettings.setOnAction(e -> showPage(navSettings, settings));
         logPanel.unseenProblemsProperty().addListener((o, a, unseen) -> alert(navLogs, unseen));
@@ -132,6 +147,8 @@ public class MainController {
                 armed -> onSelected(d -> arm(d, armed)).run(), onSelected(this::copyCommand));
         streamController.init(settingsController, navSettings::fire);
         recentController.init(navLogs::fire);
+        sessionsController.init(this::stop, serial -> pending.get(serial) == Pending.STOPPING,
+                h -> copy(h.command(), "Command copied"));
         settingsController.setOnApply(onSelected(d -> {
             if (saveSettings()) {
                 restartIfRunning(d);
@@ -145,12 +162,19 @@ public class MainController {
         refresh();
     }
 
-    public void init(Runnable onToolPaths, Runnable onSaveFolders, Runnable onToggleTheme,
-                     SettingsStore settingsStore, AppConfig appConfig) {
+    public void init(Dialogs appDialogs, Runnable onToggleTheme, SettingsStore settingsStore, AppConfig appConfig) {
+        dialogs = appDialogs;
         store = settingsStore;
         config = appConfig;
-        settingsController.setAppActions(onToolPaths, onSaveFolders);
-        adbChip.setOnAction(e -> onToolPaths.run());
+        libraryController.init(config, logPanel);
+        settingsController.setAppActions(dialogs::showToolPaths,
+                () -> dialogs.showSaveFolders(this::mediaFoldersChanged), dark -> {
+                    if (dark != (config.theme() == Theme.DARK)) {
+                        themeButton.fire();
+                    }
+                }, this::reduceMotion);
+        navAbout.setOnAction(e -> dialogs.showAbout());
+        adbChip.setOnAction(e -> dialogs.showToolPaths());
         themeButton.setOnAction(e -> {
             onToggleTheme.run();
             showThemeIcon();
@@ -162,7 +186,9 @@ public class MainController {
     public void attachAdb(AdbService adb, DeviceWatcher watcher, AppConfig config) {
         this.adb = adb;
         refreshDevices = watcher::refreshNow;
+        diagnostics.adbRecovered();
         devicesController.setAdbActions(() -> {
+            diagnostics.adbRecovered();
             toasts.show("Refreshing devices");
             watcher.refreshNow();
         }, () -> new WifiDialog(adb, config, logPanel, watcher::refreshNow)
@@ -193,6 +219,7 @@ public class MainController {
     /** Receives each changed list from {@link DeviceWatcher}. Call on the FX thread. */
     public void showDevices(List<Device> devices) {
         devicesController.setDevices(devices);
+        logPanel.addDevices(devices);
         refresh(); // a device's state may have changed without the selection changing
     }
 
@@ -204,12 +231,43 @@ public class MainController {
             switch (st.state()) {
                 case RUNNING -> toasts.show("Mirroring " + name);
                 case STOPPED -> toasts.show("Stopped mirroring " + name);
-                case ERROR -> fail(serial, st.exit().filter(x -> x == ScrcpyExitCode.DEVICE_DISCONNECTED).isPresent()
-                        ? name + " disconnected" : "scrcpy failed on " + name); // the card shows the reason
+                case ERROR -> {
+                    // A toast is enough when there's nothing to fix or a dialog is already open; the card has the reason.
+                    boolean explained = diagnostics.session(st).filter(x -> dialogs.showDiagnosis(x, navLogs::fire))
+                            .isPresent();
+                    fail(serial, explained ? null
+                            : st.exit().filter(x -> x == ScrcpyExitCode.DEVICE_DISCONNECTED).isPresent()
+                            ? name + " disconnected" : "scrcpy failed on " + name);
+                }
                 default -> { }
             }
         }
+        if (library.isVisible() && !st.state().active()) {
+            libraryController.reload(); // it may have saved a recording
+        }
         refresh();
+    }
+
+    /** A new adb polling error ({@link DeviceWatcher}); only a version conflict gets a dialog. FX thread. */
+    public void onAdbError(String message) {
+        diagnostics.adb(message).ifPresent(d -> {
+            if (!dialogs.showDiagnosis(d, navLogs::fire)) {
+                toasts.show(d.title(), "Open logs", navLogs::fire);
+            }
+        });
+    }
+
+    private void reduceMotion(boolean on) {
+        if (on == config.reducedMotion()) {
+            return;
+        }
+        config.reducedMotion(on);
+        Motion.setReduced(on);
+        try {
+            config.save();
+        } catch (UncheckedIOException e) {
+            logPanel.warn("Reduced motion could not be saved: " + e.getMessage());
+        }
     }
 
     private String deviceName(String serial) {
@@ -218,10 +276,10 @@ public class MainController {
     }
 
     private void showPage(Button nav, Node page) {
-        for (Node p : List.of(devicesPage, settings, logPanel)) {
+        for (Node p : List.of(devicesPage, sessions, library, settings, logPanel)) {
             p.setVisible(p == page);
         }
-        for (Button b : List.of(navDevices, navLogs, navSettings)) {
+        for (Button b : List.of(navDevices, navSessions, navLibrary, navLogs, navSettings)) {
             b.pseudoClassStateChanged(ACTIVE, b == nav);
             b.setAccessibleText(b.getTooltip().getText() + (b == nav ? ", current page" : ""));
         }
@@ -239,6 +297,7 @@ public class MainController {
 
     private void showThemeIcon() {
         themeIcon.setIconLiteral(config.theme() == Theme.DARK ? "fth-sun" : "fth-moon");
+        settingsController.showAppSettings(config.theme() == Theme.DARK, config.reducedMotion());
     }
 
     /** Runs {@code action} with the selected device, if there is one. */
@@ -314,6 +373,7 @@ public class MainController {
     private void showTimes() {
         List<HistoryEntry> history = launcher == null ? List.of() : launcher.history();
         recentController.show(history);
+        sessionsController.show(history);
         Device d = devicesController.selected().get();
         selectedController.showRecording(d == null || launcher == null ? null : launcher.recording(d.serial())
                 .map(r -> SessionPanelController.elapsed(Duration.between(r.since(), Instant.now()))).orElse(null));
@@ -345,26 +405,26 @@ public class MainController {
      * Shows {@code p} for the device now and runs {@code work} on a virtual thread. The real status returns once the
      * work is done; a failed one has reported itself by then.
      */
-    private void run(Device d, Pending p, Runnable work) {
-        PauseTransition rollback = failed.remove(d.serial());
+    private void run(String serial, Pending p, Runnable work) {
+        PauseTransition rollback = failed.remove(serial);
         if (rollback != null) {
             rollback.stop();
         }
-        pending.put(d.serial(), p);
+        pending.put(serial, p);
         refresh();
         Thread.ofVirtual().start(() -> {
             try {
                 work.run();
             } finally {
                 Platform.runLater(() -> {
-                    pending.remove(d.serial());
+                    pending.remove(serial);
                     refresh();
                 });
             }
         });
     }
 
-    /** Shows "Error" on the device for a moment, with a toast saying why. FX thread. */
+    /** Shows "Error" on the device for a moment, with a toast saying why (null = a dialog did). FX thread. */
     private void fail(String serial, String message) {
         PauseTransition rollback = new PauseTransition(ROLLBACK);
         rollback.setOnFinished(e -> {
@@ -377,7 +437,9 @@ public class MainController {
         }
         pending.remove(serial);
         rollback.play();
-        toasts.show(message, "Open logs", navLogs::fire);
+        if (message != null) {
+            toasts.show(message, "Open logs", navLogs::fire);
+        }
         refresh();
     }
 
@@ -388,12 +450,7 @@ public class MainController {
             return;
         }
         if (s.showStop()) {
-            run(d, Pending.STOPPING, () -> {
-                l.stop(d.serial());
-                if (l.isRunning(d.serial())) {
-                    Platform.runLater(() -> fail(d.serial(), "scrcpy didn't stop. Try again."));
-                }
-            });
+            stop(d.serial());
             return;
         }
         if (!canStart(d)) {
@@ -403,7 +460,21 @@ public class MainController {
             saveSettings(); // Start uses what the panel shows, so keep it (a failed save is only a warning)
         }
         ScrcpyOptions o = options(d, settingsController.optionsProperty().get());
-        run(d, Pending.STARTING, () -> l.start(d, o));
+        run(d.serial(), Pending.STARTING, () -> l.start(d, o));
+    }
+
+    /** By serial, so the Sessions page can stop a mirror whose phone is no longer listed. */
+    private void stop(String serial) {
+        ScrcpyLauncher l = launcher;
+        if (l == null || pending.containsKey(serial)) {
+            return;
+        }
+        run(serial, Pending.STOPPING, () -> {
+            l.stop(serial);
+            if (l.isRunning(serial)) {
+                Platform.runLater(() -> fail(serial, "scrcpy didn't stop. Try again."));
+            }
+        });
     }
 
     private List<MenuItem> moreActions(Device d) {
@@ -455,7 +526,7 @@ public class MainController {
         if (a == null) {
             return;
         }
-        run(d, Pending.DISCONNECTING, () -> {
+        run(d.serial(), Pending.DISCONNECTING, () -> {
             try {
                 a.disconnectWifi(d.serial());
                 refreshNow.run();
@@ -513,6 +584,9 @@ public class MainController {
                 Platform.runLater(() -> {
                     shooting = false;
                     refresh();
+                    if (library.isVisible()) {
+                        libraryController.reload();
+                    }
                 });
             }
         });
@@ -548,7 +622,7 @@ public class MainController {
             if (d != null) {
                 // Before load(): the encoder/display lists must already belong to this device.
                 settingsController.setCapabilities(caps == null ? DeviceCapabilities.EMPTY
-                        : caps.cached(serial).orElse(DeviceCapabilities.EMPTY), d.sdkInt());
+                        : caps.cached(serial).orElse(DeviceCapabilities.EMPTY), d);
             }
             if (switching) {
                 loadedSerial = serial;
@@ -580,7 +654,7 @@ public class MainController {
                 Platform.runLater(() -> {
                     Device now = devicesController.selected().get();
                     if (now != null && now.serial().equals(d.serial())) { // the user may have moved on
-                        settingsController.setCapabilities(c, now.sdkInt());
+                        settingsController.setCapabilities(c, now);
                     }
                 });
             } catch (RuntimeException e) {
@@ -638,7 +712,7 @@ public class MainController {
         }
         ScrcpyOptions o = options(d, applied.options());
         logPanel.info("Applying settings to " + d.displayName() + ": restarting scrcpy.");
-        run(d, Pending.STARTING, () -> l.start(d, o));
+        run(d.serial(), Pending.STARTING, () -> l.start(d, o));
     }
 
     public LogPanel log() {

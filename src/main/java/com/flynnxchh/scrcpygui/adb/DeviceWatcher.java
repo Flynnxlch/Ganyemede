@@ -29,6 +29,7 @@ public final class DeviceWatcher {
     private final LogSink log;
     private final Executor ui;
     private final Consumer<List<Device>> publish;
+    private final Consumer<String> onError;
     private final ScheduledExecutorService scheduler =
             Executors.newSingleThreadScheduledExecutor(Thread.ofVirtual().name("device-watcher").factory());
 
@@ -42,6 +43,13 @@ public final class DeviceWatcher {
      * @param publish receives each changed device list
      */
     public DeviceWatcher(AdbService adb, LogSink log, Executor ui, Consumer<List<Device>> publish) {
+        this(adb, log, ui, publish, error -> { });
+    }
+
+    /** @param onError also receives each newly logged adb error, through {@code ui} */
+    public DeviceWatcher(AdbService adb, LogSink log, Executor ui, Consumer<List<Device>> publish,
+                         Consumer<String> onError) {
+        this.onError = onError;
         this.adb = adb;
         this.log = log;
         this.ui = ui;
@@ -150,6 +158,11 @@ public final class DeviceWatcher {
         if (!Objects.equals(message, lastError)) {
             log.error(message);
             lastError = message;
+            ui.execute(() -> {
+                if (!stopped) {
+                    onError.accept(message);
+                }
+            });
         }
     }
 }

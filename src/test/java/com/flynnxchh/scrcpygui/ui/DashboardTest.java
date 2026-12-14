@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import atlantafx.base.controls.ToggleSwitch;
 import com.flynnxchh.scrcpygui.App;
 import com.flynnxchh.scrcpygui.adb.AdbService;
 import com.flynnxchh.scrcpygui.adb.Device;
@@ -13,6 +14,7 @@ import com.flynnxchh.scrcpygui.adb.DeviceState;
 import com.flynnxchh.scrcpygui.adb.DeviceWatcher;
 import com.flynnxchh.scrcpygui.scrcpy.CapabilitiesService;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyLauncher;
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.KeyboardMode;
 import com.flynnxchh.scrcpygui.settings.AppConfig;
 import com.flynnxchh.scrcpygui.settings.Preset;
 import com.flynnxchh.scrcpygui.settings.SettingsStore;
@@ -20,6 +22,7 @@ import com.flynnxchh.scrcpygui.settings.Theme;
 import com.flynnxchh.scrcpygui.util.FakeProcess;
 import com.flynnxchh.scrcpygui.util.FakeProcessRunner;
 import com.flynnxchh.scrcpygui.util.ToolPaths;
+import com.flynnxchh.scrcpygui.util.ToolValidator;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
@@ -30,15 +33,18 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -95,7 +101,7 @@ class DashboardTest {
             scene.getStylesheets().setAll(ThemeManager.stylesheets(Theme.DARK));
             AppConfig config = new AppConfig(dir);
             store = new SettingsStore(dir);
-            main.init(() -> { }, () -> { }, () -> { }, store, config);
+            main.init(new Dialogs(null, config, new ToolValidator(fake), main.log(), () -> { }), () -> { }, store, config);
             ToolPaths.Resolved tools = new ToolPaths.Resolved(dir, List.of());
             Path adb = dir.resolve("adb.exe");
             AdbService service = new AdbService(fake, adb, dir);
@@ -185,7 +191,9 @@ class DashboardTest {
         });
         await("error", () -> status(row).equals("Error"));
         fx(() -> {
-            assertTrue(root.lookup(".toast").isVisible());
+            List<Window> dialogs = errorDialogs();
+            assertEquals(1, dialogs.size(), "the dialog explains it, so no toast");
+            dialogs.get(0).hide();
             return null;
         });
         await("rolled back", () -> status(row).equals("Ready"));
@@ -265,6 +273,91 @@ class DashboardTest {
             assertTrue(((Parent) node("empty")).isVisible());
             return null;
         });
+    }
+
+    @Test
+    void sessionsPage_stopsAMirrorWhosePhoneIsGone() throws Exception {
+        fake.nextStart(new FakeProcess(""));
+        fx(() -> {
+            start(rows().get(0)).fire();
+            return null;
+        });
+        await("running", () -> root.lookup(".active-session") != null
+                && status(rows().get(0)).equals("Mirroring"));
+        fx(() -> {
+            ((Button) node("navSessions")).fire();
+            assertTrue(((Node) node("activeBox")).isVisible());
+            main.showDevices(List.of());
+            ((Button) root.lookup(".active-session .btn-danger-outline")).fire();
+            assertEquals("Stopping", ((Label) root.lookup(".active-session .status-label")).getText());
+            return null;
+        });
+        await("ended", () -> root.lookup(".active-session") == null);
+        assertFalse(launcher.isRunning(A.serial()));
+        fx(() -> {
+            assertEquals(1, ((Parent) node("past")).getChildrenUnmodifiable().size());
+            return null;
+        });
+    }
+
+    @Test
+    void inputSettings_followControlAndConnection_andAreSaved() throws Exception {
+        fx(() -> {
+            select(0);
+            ComboBox<KeyboardMode> keyboard = node("keyboard");
+            TextField command = node("command");
+            assertTrue(keyboard.getItems().contains(KeyboardMode.AOA), "USB");
+            keyboard.setValue(KeyboardMode.AOA);
+            ((CheckBox) node("legacyPaste")).setSelected(true);
+            assertTrue(((Label) node("keyboardHint")).isVisible());
+            assertTrue(command.getText().contains("--keyboard=aoa"), command.getText());
+            assertTrue(command.getText().contains("--legacy-paste"));
+            ((Button) node("apply")).fire();
+
+            ((ToggleButton) node("control")).fire();
+            assertTrue(((Node) node("inputBox")).isDisabled());
+            assertTrue(((Label) node("inputHint")).isVisible());
+            assertFalse(command.getText().contains("--keyboard"), command.getText());
+            assertEquals(KeyboardMode.AOA, store.load(A.serial()).options().keyboard(), "kept for later");
+
+            select(1);
+            assertFalse(keyboard.getItems().contains(KeyboardMode.AOA), "Wi-Fi");
+            assertTrue(((Label) node("aoaHint")).isVisible());
+            assertTrue(((Button) node("apply")).isDisabled(), "switching isn't an edit");
+            select(0);
+            assertEquals(KeyboardMode.AOA, keyboard.getValue());
+            assertTrue(((Button) node("apply")).isDisabled());
+            return null;
+        });
+    }
+
+    @Test
+    void reducedMotion_isSavedAtOnce() throws Exception {
+        fx(() -> {
+            ((ToggleSwitch) node("reducedMotion")).setSelected(true);
+            assertTrue(Motion.reduced());
+            assertTrue(new AppConfig(dir).load().reducedMotion());
+            Motion.setReduced(false);
+            return null;
+        });
+    }
+
+    @Test
+    void adbConflict_opensOneDialog() throws Exception {
+        fx(() -> {
+            String message = "adb server version (41) doesn't match this client (39); killing...";
+            main.onAdbError(message);
+            main.onAdbError(message);
+            List<Window> dialogs = errorDialogs();
+            assertEquals(1, dialogs.size());
+            dialogs.get(0).hide();
+            return null;
+        });
+    }
+
+    private static List<Window> errorDialogs() {
+        return Window.getWindows().stream()
+                .filter(w -> w.getScene().getRoot().getStyleClass().contains("app-dialog")).toList();
     }
 
     private void select(int row) {

@@ -87,6 +87,11 @@
     -fx-alignment: center-left;
 }
 
+.page-column,
+.side-column {
+    -fx-spacing: 16;
+}
+
 /* Settings page */
 .settings-page {
     -fx-spacing: 16;

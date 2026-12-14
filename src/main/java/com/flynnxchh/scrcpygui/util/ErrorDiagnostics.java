@@ -35,7 +35,10 @@ public final class ErrorDiagnostics {
         return conflict(output.lines().toList());
     }
 
-    /** adb works again, so a later conflict is a new incident. */
+    /**
+     * The user acted on it (pressed Refresh), so a later conflict is a new incident. Not called when a poll happens to
+     * work: two adb versions take turns, which would bring the dialog back every few seconds.
+     */
     public void adbRecovered() {
         conflictReported = false;
     }

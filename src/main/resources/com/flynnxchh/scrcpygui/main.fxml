@@ -11,6 +11,7 @@
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.Region?>
 <?import javafx.scene.layout.RowConstraints?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
@@ -27,12 +28,11 @@
                     <graphic><FontIcon iconLiteral="fth-smartphone"/></graphic>
                     <tooltip><Tooltip text="Devices"/></tooltip>
                 </Button>
-                <!-- Sessions, Library and About get their pages in Phase 6D. -->
-                <Button fx:id="navSessions" styleClass="rail-item" accessibleText="Sessions" disable="true">
+                <Button fx:id="navSessions" styleClass="rail-item" accessibleText="Sessions">
                     <graphic><FontIcon iconLiteral="fth-activity"/></graphic>
                     <tooltip><Tooltip text="Sessions"/></tooltip>
                 </Button>
-                <Button fx:id="navLibrary" styleClass="rail-item" accessibleText="Library" disable="true">
+                <Button fx:id="navLibrary" styleClass="rail-item" accessibleText="Library">
                     <graphic><FontIcon iconLiteral="fth-film"/></graphic>
                     <tooltip><Tooltip text="Library"/></tooltip>
                 </Button>
@@ -45,7 +45,7 @@
                     <tooltip><Tooltip text="Settings"/></tooltip>
                 </Button>
                 <Pane VBox.vgrow="ALWAYS"/>
-                <Button fx:id="navAbout" styleClass="rail-item" accessibleText="About" disable="true">
+                <Button fx:id="navAbout" styleClass="rail-item" accessibleText="About">
                     <graphic><FontIcon iconLiteral="fth-info"/></graphic>
                     <tooltip><Tooltip text="About"/></tooltip>
                 </Button>
@@ -98,11 +98,14 @@
                             <fx:include fx:id="recent" source="recent-sessions.fxml" GridPane.columnIndex="2"/>
                         </GridPane>
                     </GridPane>
+                    <fx:include fx:id="sessions" source="sessions.fxml" visible="false"/>
+                    <fx:include fx:id="library" source="library.fxml" visible="false"/>
                     <fx:include fx:id="settings" source="settings.fxml" visible="false"/>
                     <LogPanel fx:id="logPanel" visible="false"/>
                 </StackPane>
             </VBox>
         </center>
     </BorderPane>
+    <Region fx:id="scrim" styleClass="scrim" visible="false"/>
     <ToastHost fx:id="toasts"/>
 </StackPane>

@@ -113,7 +113,8 @@
                 </VBox>
             </VBox>
 
-            <VBox fx:id="audioCard" styleClass="card" spacing="10">
+            <VBox fx:id="audioColumn" styleClass="side-column">
+            <VBox styleClass="card" spacing="10">
                 <Label text="Audio" styleClass="card-title"/>
                         <Label fx:id="audioHint" text="Audio forwarding requires Android 11 (API 30) or newer."
                        wrapText="true" visible="false" managed="false" styleClass="field-hint"/>
@@ -134,6 +135,43 @@
                         </VBox>
                     </VBox>
                 </VBox>
+            </VBox>
+
+            <VBox styleClass="card" spacing="10">
+                <Label text="Input" styleClass="card-title"/>
+                <Label fx:id="inputHint" text="Control device is off, so no keyboard, mouse or gamepad input reaches the phone." wrapText="true" visible="false" managed="false"
+                               styleClass="field-hint"/>
+                <VBox fx:id="inputBox" styleClass="input-box" spacing="10">
+                    <VBox styleClass="field">
+                        <Label text="Keyboard" labelFor="$keyboard"/>
+                        <ComboBox fx:id="keyboard" maxWidth="Infinity" accessibleText="Keyboard"/>
+                        <Label fx:id="keyboardHint" text="Set the keyboard layout once on the phone: Settings → System → Languages and input → Physical keyboard (or press Alt+K in the mirror window)." wrapText="true" visible="false" managed="false"
+                               styleClass="field-hint"/>
+                    </VBox>
+                    <VBox styleClass="field">
+                        <Label text="Mouse" labelFor="$mouse"/>
+                        <ComboBox fx:id="mouse" maxWidth="Infinity" accessibleText="Mouse"/>
+                        <Label fx:id="mouseHint" text="The mirror window captures the mouse. Press left Alt or a Windows key to get it back." wrapText="true" visible="false" managed="false"
+                               styleClass="field-hint"/>
+                    </VBox>
+                    <VBox styleClass="field">
+                        <Label text="Gamepad" labelFor="$gamepad"/>
+                        <ComboBox fx:id="gamepad" maxWidth="Infinity" accessibleText="Gamepad"/>
+                        <Label fx:id="aoaHint" text="The USB (AOA) choices need a USB cable, so they are left out for this Wi-Fi phone." wrapText="true" visible="false" managed="false"
+                               styleClass="field-hint"/>
+                    </VBox>
+                    <VBox styleClass="field">
+                        <Label text="Text input" labelFor="$textInput"/>
+                        <ComboBox fx:id="textInput" maxWidth="Infinity" accessibleText="Text input"/>
+                    </VBox>
+                    <CheckBox fx:id="clipboardAutosync" text="Sync the clipboard" selected="true">
+                        <tooltip><Tooltip text="Copies text between the PC and the phone automatically"/></tooltip>
+                    </CheckBox>
+                    <CheckBox fx:id="legacyPaste" text="Paste as typed text">
+                        <tooltip><Tooltip text="Types the PC clipboard as key events; for phones where normal pasting doesn't work"/></tooltip>
+                    </CheckBox>
+                </VBox>
+            </VBox>
             </VBox>
         </FlowPane>
 
@@ -213,6 +251,8 @@
         </VBox>
         <VBox styleClass="card" spacing="10">
             <Label text="App" styleClass="card-title"/>
+            <ToggleSwitch fx:id="darkTheme" text="Dark theme"/>
+            <ToggleSwitch fx:id="reducedMotion" text="Reduced motion"/>
             <Button fx:id="toolPaths" text="Tool paths…" maxWidth="Infinity" styleClass="btn-outline"/>
             <Button fx:id="saveFolders" text="Save folders…" maxWidth="Infinity" styleClass="btn-outline"/>
         </VBox>
