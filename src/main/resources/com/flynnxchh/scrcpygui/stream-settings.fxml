@@ -54,7 +54,7 @@
         <Hyperlink fx:id="more" text="More settings →"/>
         <Pane HBox.hgrow="ALWAYS"/>
         <Button fx:id="apply" text="Apply" styleClass="btn-outline">
-            <tooltip><Tooltip text="Save the changes; restarts the mirror if it's running"/></tooltip>
+            <tooltip><Tooltip text="Save the changes; restarts the mirror if it's running (Ctrl+S)"/></tooltip>
         </Button>
     </HBox>
 </VBox>

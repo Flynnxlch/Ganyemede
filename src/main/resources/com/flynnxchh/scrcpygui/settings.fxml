@@ -37,7 +37,7 @@
             <tooltip><Tooltip text="Restore scrcpy's defaults (press Apply to keep them)"/></tooltip>
         </Button>
         <Button fx:id="apply" text="Apply" disable="true" styleClass="btn-primary">
-            <tooltip><Tooltip text="Save the changes; restarts the mirror if it's running"/></tooltip>
+            <tooltip><Tooltip text="Save the changes; restarts the mirror if it's running (Ctrl+S)"/></tooltip>
         </Button>
     </HBox>
 

@@ -48,11 +48,17 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.Spinner;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TextInputControl;
 import javafx.scene.input.Clipboard;
 import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyCombination;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
+import javafx.stage.Window;
 import org.kordamp.ikonli.javafx.FontIcon;
 
 /**
@@ -67,6 +73,7 @@ public class MainController {
     private static final double COMPACT_HEIGHT = 720;
     private static final PseudoClass COMPACT = PseudoClass.getPseudoClass("compact");
     private static final PseudoClass ACTIVE = PseudoClass.getPseudoClass("active");
+    private static final String CURRENT_PAGE = ", current page"; // for screen readers
     private static final Pattern ADB_VERSION = Pattern.compile("(?m)^Version ([\\d.]+)");
 
     @FXML private StackPane root;
@@ -112,6 +119,15 @@ public class MainController {
     private final Map<String, PauseTransition> failed = new HashMap<>();
     /** Serials whose next start records (the Record toggle); not saved, a recording is a per-session choice. */
     private final Set<String> recordArmed = new HashSet<>();
+    /** The same actions as the buttons, whose disabled state also blocks them. Also shown in the tooltips. */
+    private final Map<KeyCombination, Runnable> shortcuts = Map.of(
+            KeyCombination.valueOf("Ctrl+Enter"), onSelected(this::startOrStop),
+            KeyCombination.valueOf("Ctrl+Shift+S"), () -> quickController.fireScreenshot(),
+            KeyCombination.valueOf("Ctrl+R"), () -> quickController.fireRecord(),
+            KeyCombination.valueOf("Ctrl+S"), () -> settingsController.fireApply(),
+            KeyCombination.valueOf("F5"), () -> devicesController.fireRefresh(),
+            KeyCombination.valueOf("Ctrl+L"), () -> navLogs.fire());
+    private KeyCode held; // Windows repeats a held key; a held Ctrl+Enter must not start and then stop
     private boolean shooting; // one screenshot at a time; a PNG can take a few seconds
     /** Durations and the recording time; ticks only while a session is active. */
     private final Timeline clock = new Timeline(new KeyFrame(javafx.util.Duration.seconds(1), e -> showTimes()));
@@ -128,6 +144,15 @@ public class MainController {
         clock.setCycleCount(Animation.INDEFINITE);
         root.heightProperty().addListener((o, a, h) ->
                 root.pseudoClassStateChanged(COMPACT, h.doubleValue() < COMPACT_HEIGHT));
+        root.sceneProperty().addListener((o, a, scene) -> {
+            if (scene != null) {
+                // A filter, so no focused control can swallow a shortcut.
+                scene.addEventFilter(KeyEvent.KEY_PRESSED, this::onShortcut);
+                scene.addEventFilter(KeyEvent.KEY_RELEASED, e -> held = null);
+                // A dialog may have received the release.
+                scene.windowProperty().flatMap(Window::focusedProperty).addListener((w, x, focused) -> held = null);
+            }
+        });
         navDevices.setOnAction(e -> showPage(navDevices, devicesPage));
         navSessions.setOnAction(e -> showPage(navSessions, sessions));
         navLibrary.setOnAction(e -> {
@@ -275,16 +300,39 @@ public class MainController {
                 .map(Device::displayName).orElse(serial);
     }
 
+    private void onShortcut(KeyEvent e) {
+        shortcuts.forEach((keys, action) -> {
+            if (!keys.match(e) || typing(root.getScene().getFocusOwner())
+                    && e.getCode() != KeyCode.F5 && e.getCode() != KeyCode.L) {
+                return;
+            }
+            e.consume();
+            if (held != e.getCode()) {
+                held = e.getCode();
+                action.run();
+            }
+        });
+    }
+
+    private static boolean typing(Node focus) {
+        return focus instanceof TextInputControl t && t.isEditable() || focus instanceof Spinner<?> s && s.isEditable();
+    }
+
     private void showPage(Button nav, Node page) {
         for (Node p : List.of(devicesPage, sessions, library, settings, logPanel)) {
             p.setVisible(p == page);
         }
         for (Button b : List.of(navDevices, navSessions, navLibrary, navLogs, navSettings)) {
             b.pseudoClassStateChanged(ACTIVE, b == nav);
-            b.setAccessibleText(b.getTooltip().getText() + (b == nav ? ", current page" : ""));
+            b.setAccessibleText(pageName(b) + (b == nav ? CURRENT_PAGE : ""));
         }
-        pageTitle.setText(nav.getTooltip().getText());
+        pageTitle.setText(pageName(nav));
         searchBox.setVisible(page == devicesPage); // it only filters the device list
+    }
+
+    /** The FXML's accessible text; the tooltip may also name a shortcut. */
+    private static String pageName(Button nav) {
+        return nav.getAccessibleText().replace(CURRENT_PAGE, "");
     }
 
     /** Colors an icon to say "look here" (new warnings in the log). */
@@ -505,6 +553,7 @@ public class MainController {
         } else {
             recordArmed.remove(d.serial());
         }
+        toasts.show(armed ? "The next start will be recorded" : "The next start won't be recorded");
         refresh();
     }
 

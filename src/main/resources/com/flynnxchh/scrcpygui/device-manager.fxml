@@ -25,7 +25,7 @@
         </MenuButton>
         <Button fx:id="refreshButton" disable="true" styleClass="btn-icon" accessibleText="Refresh devices">
             <graphic><FontIcon fx:id="refreshIcon" iconLiteral="fth-refresh-cw"/></graphic>
-            <tooltip><Tooltip text="Refresh devices"/></tooltip>
+            <tooltip><Tooltip text="Refresh devices (F5)"/></tooltip>
         </Button>
         <Button fx:id="pairButton" text="Pair device" disable="true" styleClass="btn-outline" accessibleText="Pair device">
             <graphic><FontIcon iconLiteral="fth-plus"/></graphic>

@@ -52,11 +52,11 @@
             </Button>
             <Button fx:id="screenshot" styleClass="btn-icon" accessibleText="Take screenshot">
                 <graphic><FontIcon iconLiteral="fth-camera"/></graphic>
-                <tooltip><Tooltip text="Take screenshot"/></tooltip>
+                <tooltip><Tooltip text="Take screenshot (Ctrl+Shift+S)"/></tooltip>
             </Button>
             <ToggleButton fx:id="record" styleClass="btn-icon, record-toggle" accessibleText="Record the next session">
                 <graphic><FontIcon iconLiteral="fth-video"/></graphic>
-                <tooltip><Tooltip fx:id="recordTip" text="Record to a file when you start"/></tooltip>
+                <tooltip><Tooltip fx:id="recordTip" text="Record to a file when you start (Ctrl+R)"/></tooltip>
             </ToggleButton>
         </FlowPane>
     </ScrollPane>

@@ -38,7 +38,7 @@
                 </Button>
                 <Button fx:id="navLogs" styleClass="rail-item" accessibleText="Logs">
                     <graphic><FontIcon iconLiteral="fth-file-text"/></graphic>
-                    <tooltip><Tooltip text="Logs"/></tooltip>
+                    <tooltip><Tooltip text="Logs (Ctrl+L)"/></tooltip>
                 </Button>
                 <Button fx:id="navSettings" styleClass="rail-item" accessibleText="Settings">
                     <graphic><FontIcon iconLiteral="fth-settings"/></graphic>

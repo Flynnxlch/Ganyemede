@@ -315,6 +315,10 @@ public class SettingsPanelController {
         apply.setOnAction(e -> r.run());
     }
 
+    void fireApply() {
+        apply.fire();
+    }
+
     /** @param pending there are edits not applied yet (shows the hint); {@code canApply} also needs a device */
     void setApplyState(boolean pending, boolean canApply) {
         apply.setDisable(!(pending && canApply));

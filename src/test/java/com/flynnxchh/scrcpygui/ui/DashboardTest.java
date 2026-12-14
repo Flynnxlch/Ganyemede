@@ -32,6 +32,8 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import javafx.application.Platform;
+import javafx.event.Event;
+import javafx.event.EventType;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -329,6 +331,58 @@ class DashboardTest {
             assertTrue(((Button) node("apply")).isDisabled());
             return null;
         });
+    }
+
+    @Test
+    void shortcuts_fireTheButtons_butNotWhileTyping() throws Exception {
+        fake.nextStart(new FakeProcess(""));
+        fx(() -> {
+            press(KeyCode.ENTER, true, false);
+            assertTrue(fake.started.isEmpty(), "no device selected");
+            select(0);
+            ToggleButton record = node("record");
+            press(KeyCode.R, true, false);
+            assertTrue(record.isSelected());
+            key(KeyEvent.KEY_PRESSED, KeyCode.R, true, false);
+            key(KeyEvent.KEY_PRESSED, KeyCode.R, true, false); // held down: Windows repeats it
+            key(KeyEvent.KEY_RELEASED, KeyCode.R, true, false);
+            assertFalse(record.isSelected(), "a held key counts once");
+
+            ((ComboBox<Integer>) node("resolution")).setValue(1600);
+            TextField search = node("search");
+            search.requestFocus();
+            press(KeyCode.S, true, false);
+            assertEquals(0, store.load(A.serial()).options().maxSize(), "typing");
+            press(KeyCode.L, true, false);
+            assertEquals("Logs", ((Label) node("pageTitle")).getText(), "works while typing");
+            ((Button) node("navDevices")).requestFocus();
+            press(KeyCode.S, true, false);
+            assertEquals(1600, store.load(A.serial()).options().maxSize());
+            press(KeyCode.ENTER, true, false);
+            assertEquals("Starting", status(rows().get(0)));
+            return null;
+        });
+        await("mirroring", () -> status(rows().get(0)).equals("Mirroring"));
+        fx(() -> {
+            press(KeyCode.R, true, false);
+            assertFalse(((ToggleButton) node("record")).isSelected(), "locked while mirroring");
+            press(KeyCode.ENTER, true, false);
+            assertEquals("Stopping", status(rows().get(0)));
+            return null;
+        });
+        await("ready", () -> status(rows().get(0)).equals("Ready"));
+    }
+
+    private void press(KeyCode code, boolean ctrl, boolean shift) {
+        key(KeyEvent.KEY_PRESSED, code, ctrl, shift);
+        key(KeyEvent.KEY_RELEASED, code, ctrl, shift);
+    }
+
+    /** To the focused node, like a real key. */
+    private void key(EventType<KeyEvent> type, KeyCode code, boolean ctrl, boolean shift) {
+        Scene scene = root.getScene();
+        Event.fireEvent(scene.getFocusOwner() == null ? scene : scene.getFocusOwner(),
+                new KeyEvent(type, "", "", code, shift, ctrl, false, false));
     }
 
     @Test

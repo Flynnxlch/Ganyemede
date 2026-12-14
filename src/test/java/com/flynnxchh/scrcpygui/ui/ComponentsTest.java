@@ -166,6 +166,8 @@ class ComponentsTest {
             assertEquals("Wi-Fi", c.getAccessibleText());
             c.getToggleGroup().selectToggle(null);
             assertTrue(c.getSegments().get(2).isSelected());
+            press(c, KeyCode.TAB);
+            assertEquals("after", ((Button) scene.getFocusOwner()).getText(), "Tab leaves the control");
             assertEquals(Motion.SEGMENT, c.getAnimationDuration());
             Motion.setReduced(true);
             assertEquals(0, c.getAnimationDuration().toMillis());

@@ -39,6 +39,14 @@ public class QuickActionsController {
         copy.setOnAction(e -> onCopy.run());
     }
 
+    void fireScreenshot() {
+        screenshot.fire();
+    }
+
+    void fireRecord() {
+        record.fire();
+    }
+
     /**
      * @param usable         adb can talk to the selected device
      * @param recordUnlocked recording is chosen per launch, so it can't change while scrcpy runs
@@ -50,7 +58,7 @@ public class QuickActionsController {
         record.setDisable(!recordUnlocked);
         record.setSelected(armed);
         String text = armed ? "Recording is on for the next start" : "Record to a file when you start";
-        recordTip.setText(text);
+        recordTip.setText(text + " (Ctrl+R)");
         record.setAccessibleText(text);
         recordHint.setText(!armed ? "" : recordUnlocked ? "Records when you start" : "Locked while mirroring");
         // Without the folder, so the flags fit; Copy takes the full command.

@@ -5,7 +5,10 @@ import javafx.beans.NamedArg;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyIntegerProperty;
 import javafx.beans.property.ReadOnlyIntegerWrapper;
+import javafx.event.EventHandler;
 import javafx.scene.AccessibleRole;
+import javafx.scene.control.Skin;
+import javafx.scene.input.KeyEvent;
 import javafx.util.Duration;
 
 /**
@@ -22,6 +25,7 @@ public final class SegmentedControl extends atlantafx.base.controls.SegmentedCon
         animationDurationProperty().bind(Bindings.when(Motion.reducedProperty())
                 .then(Duration.ZERO).otherwise(Motion.SEGMENT));
         setFocusTraversable(true);
+        getSegments().forEach(s -> s.setFocusTraversable(false)); // one Tab stop, arrows move inside
         setAccessibleRole(AccessibleRole.RADIO_BUTTON);
         getToggleGroup().selectToggle(getSegments().get(0));
         announce();
@@ -33,6 +37,19 @@ public final class SegmentedControl extends atlantafx.base.controls.SegmentedCon
                 announce();
             }
         });
+    }
+
+    /** AtlantaFX's key handler consumes every key, which would trap Tab here. */
+    @Override
+    protected Skin<?> createDefaultSkin() {
+        Skin<?> skin = super.createDefaultSkin(); // sets the handler
+        EventHandler<? super KeyEvent> keys = getOnKeyPressed();
+        setOnKeyPressed(e -> {
+            if (e.getCode().isNavigationKey()) {
+                keys.handle(e);
+            }
+        });
+        return skin;
     }
 
     public void select(int index) {

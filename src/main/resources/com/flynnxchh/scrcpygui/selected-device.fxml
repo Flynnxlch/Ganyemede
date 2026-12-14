@@ -4,6 +4,7 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
@@ -45,7 +46,9 @@
                 </GridPane>
             </VBox>
         </ScrollPane>
-        <Button fx:id="main" text="Start mirroring" maxWidth="Infinity" styleClass="btn-primary"/>
+        <Button fx:id="main" text="Start mirroring" maxWidth="Infinity" styleClass="btn-primary">
+            <tooltip><Tooltip text="Start or stop mirroring (Ctrl+Enter)"/></tooltip>
+        </Button>
     </VBox>
     <StackPane fx:id="none" styleClass="card">
         <VBox styleClass="hatched, empty-state">

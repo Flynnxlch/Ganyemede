@@ -712,3 +712,19 @@
 .rail-item:focus-visible {
     -fx-background-radius: 16, 14, 12;
 }
+
+/* A ring outside the control where the fill itself carries the on/off state. */
+.toggle-switch:focus-visible > .thumb-area,
+.check-box:focus-visible > .box,
+.hyperlink:focus-visible,
+.behaviour-box .toggle-button:focus-visible {
+    -fx-border-color: -color-accent-emphasis;
+    -fx-border-width: 2;
+    -fx-border-insets: -4;
+    -fx-border-radius: 999;
+}
+
+.check-box:focus-visible > .box,
+.hyperlink:focus-visible {
+    -fx-border-radius: 8;
+}

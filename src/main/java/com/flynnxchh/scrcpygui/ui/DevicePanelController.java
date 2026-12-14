@@ -103,6 +103,10 @@ public class DevicePanelController {
         }
     }
 
+    void fireRefresh() {
+        refreshButton.fire();
+    }
+
     void setQuery(String text) {
         query = text;
         refresh();
