@@ -11,6 +11,7 @@ import com.flynnxchh.scrcpygui.settings.SettingsStore;
 import com.flynnxchh.scrcpygui.ui.Dialogs;
 import com.flynnxchh.scrcpygui.ui.LogPanel;
 import com.flynnxchh.scrcpygui.ui.MainController;
+import com.flynnxchh.scrcpygui.ui.Motion;
 import com.flynnxchh.scrcpygui.ui.ThemeManager;
 import com.flynnxchh.scrcpygui.util.SystemProcessRunner;
 import com.flynnxchh.scrcpygui.util.ToolPaths;
@@ -50,6 +51,7 @@ public class App extends Application {
         ThemeManager theme = new ThemeManager(config);
         ThemeManager.loadFonts();
         theme.applySaved();
+        Motion.setReduced(config.reducedMotion());
 
         FXMLLoader loader = new FXMLLoader(App.class.getResource("main.fxml"));
         Parent root = loader.load();

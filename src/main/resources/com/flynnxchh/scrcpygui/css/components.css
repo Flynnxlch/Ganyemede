@@ -189,3 +189,100 @@
 .behaviour-box .toggle-button {
     -color-button-bg: -color-neutral-muted;
 }
+
+/* StatusText (§6.6): plain text at rest; the wash is only visible while the status changes. */
+.status-label {
+    -fx-font-family: "Inter Tabular Medium";
+    -fx-font-size: 12px;
+}
+
+.status-wash {
+    -fx-background-radius: 999;
+    -fx-background-insets: -3 -8 -3 -8; /* reaches past the text without taking layout space */
+}
+
+.status:ready .status-label { -fx-text-fill: -color-success-fg; }
+.status:ready .status-wash { -fx-background-color: -color-success-subtle; }
+.status:running .status-label { -fx-text-fill: -color-accent-fg; }
+.status:running .status-wash { -fx-background-color: -color-accent-subtle; }
+.status:busy .status-label { -fx-text-fill: -color-warning-fg; }
+.status:busy .status-wash { -fx-background-color: -color-warning-subtle; }
+.status:error .status-label { -fx-text-fill: -color-danger-fg; }
+.status:error .status-wash { -fx-background-color: -color-danger-subtle; }
+
+/* TickMeter (§6.7) */
+.tick-meter {
+    -fx-spacing: 12;
+}
+
+.tick-meter > .ticks {
+    -fx-spacing: 3;
+}
+
+.tick {
+    -fx-min-width: 2;
+    -fx-pref-width: 2;
+    -fx-max-width: 2;
+    -fx-min-height: 18;
+    -fx-max-height: 18;
+    -fx-background-color: -color-fg-subtle;
+    -fx-opacity: 0.4;
+}
+
+.tick.tick-on {
+    -fx-background-color: -app-caution;
+    -fx-opacity: 1;
+}
+
+/* SegmentedControl (§6.3): AtlantaFX's control with the app's tokens, 40 px high. */
+.segmented-control {
+    -color-segment-bg: -color-bg-inset;
+    -color-segment-bg-selected: -app-primary;
+    -color-segment-fg-selected: -app-on-primary;
+    -color-segment-border-selected: transparent;
+    -fx-min-height: 40;
+    -fx-max-height: 40;
+}
+
+.segmented-control > .root-container > .background,
+.segmented-control > .root-container > .background > .indicator {
+    -fx-background-radius: 999;
+    -fx-border-radius: 999;
+}
+
+.segmented-control > .root-container > .labels {
+    -fx-padding: 4;
+    -fx-spacing: 0;
+}
+
+.segmented-control > .root-container > .labels > .toggle-label {
+    -fx-padding: 0 16 0 16;
+    -fx-min-height: 32;
+}
+
+.segmented-control:focus-visible > .root-container > .background {
+    -fx-background-color: -color-accent-emphasis, -color-segment-bg;
+    -fx-background-insets: 0, 2;
+}
+
+/* ToastHost (§6.10) */
+.toast-host {
+    -fx-padding: 24;
+}
+
+.toast {
+    -fx-alignment: center-left;
+    -fx-spacing: 12;
+    -fx-padding: 10 16 10 16;
+    -fx-background-color: -color-border-default, -color-bg-overlay;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 12, 11;
+    -fx-effect: dropshadow(gaussian, -color-shadow-default, 24, 0.2, 0, 8);
+}
+
+/* Empty or unavailable areas (§3.7): fine diagonal lines over a tile. */
+.hatched {
+    -fx-background-color: -color-bg-inset,
+        linear-gradient(from 0px 0px to 6px 6px, repeat, -app-hatch 0%, -app-hatch 14%, transparent 14%, transparent 100%);
+    -fx-background-radius: 16;
+}
