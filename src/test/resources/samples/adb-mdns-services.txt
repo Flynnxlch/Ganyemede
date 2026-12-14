@@ -1,0 +1,5 @@
+List of discovered mdns services
+adb-R58N12ABCDE-x7Yz1Q	_adb-tls-connect._tcp	10.203.18.11:41235
+adb-R58N12ABCDE-x7Yz1Q	_adb-tls-pairing._tcp	10.203.18.11:37099
+adb-8A2X0KL3M	_adb._tcp	10.203.18.25:5555
+

@@ -481,6 +481,30 @@
     -fx-background-radius: 999;
 }
 
+/* Wi-Fi dialog: the network this PC is on */
+.wifi-status-pill {
+    -fx-alignment: center-left;
+    -fx-spacing: 8;
+    -fx-padding: 6 12 6 12;
+    -fx-font-size: 13px;
+    -fx-background-color: -color-border-default, -color-bg-inset;
+    -fx-background-insets: 0, 1;
+    -fx-background-radius: 999;
+}
+
+.wifi-status-pill .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-icon-size: 16;
+}
+
+.wifi-profile-private { -fx-text-fill: -color-success-fg; }
+.wifi-profile-public { -fx-text-fill: -color-warning-fg; }
+.wifi-profile-domain { -fx-text-fill: -color-accent-fg; }
+.wifi-profile-unknown { -fx-text-fill: -color-fg-muted; }
+.wifi-profile-private .ikonli-font-icon { -fx-icon-color: -color-success-fg; }
+.wifi-profile-public .ikonli-font-icon { -fx-icon-color: -color-warning-fg; }
+.wifi-profile-domain .ikonli-font-icon { -fx-icon-color: -color-accent-fg; }
+
 .session-row {
     -fx-spacing: 12;
     -fx-padding: 8 4 8 0;

@@ -20,6 +20,7 @@ import com.flynnxchh.scrcpygui.settings.Theme;
 import com.flynnxchh.scrcpygui.ui.DeviceStatus.Pending;
 import com.flynnxchh.scrcpygui.util.ErrorDiagnostics;
 import com.flynnxchh.scrcpygui.util.MediaFileNames;
+import com.flynnxchh.scrcpygui.util.NetworkInfoService;
 import com.flynnxchh.scrcpygui.util.ToolValidator;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
@@ -208,7 +209,7 @@ public class MainController {
     }
 
     /** Enables Refresh and "Pair device" once the tools are valid. Call on the FX thread. */
-    public void attachAdb(AdbService adb, DeviceWatcher watcher, AppConfig config) {
+    public void attachAdb(AdbService adb, DeviceWatcher watcher, NetworkInfoService network, AppConfig config) {
         this.adb = adb;
         refreshDevices = watcher::refreshNow;
         diagnostics.adbRecovered();
@@ -216,7 +217,7 @@ public class MainController {
             diagnostics.adbRecovered();
             toasts.show("Refreshing devices");
             watcher.refreshNow();
-        }, () -> new WifiDialog(adb, config, logPanel, watcher::refreshNow)
+        }, () -> new WifiDialog(adb, network, config, logPanel, watcher::refreshNow)
                 .show(root.getScene().getWindow(), devicesController.liveDevices()));
         refresh();
     }

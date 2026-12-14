@@ -1,0 +1,13 @@
+
+There is 1 interface on the system: 
+
+    Name                   : Wi-Fi
+    Description            : Realtek 8822CE Wireless LAN 802.11ac PCI-E NIC
+    GUID                   : 00000000-1111-2222-3333-444444444444
+    Physical address       : 02:00:00:00:00:01
+    State                  : disconnected
+    Radio status           : Hardware On
+                             Software On
+
+    Hosted network status  : Not available
+

@@ -28,6 +28,8 @@ import java.util.regex.Pattern;
  */
 public final class AdbService {
 
+    private static final System.Logger LOG = System.getLogger(AdbService.class.getName());
+
     public static final int DEFAULT_PORT = 5555;
     static final Duration TIMEOUT = Duration.ofSeconds(6);
     // getprop runs inside each watcher poll, so a hung phone shell must not stall the list for long.
@@ -35,6 +37,7 @@ public final class AdbService {
     // adb connect to an unreachable IP waits for the TCP timeout, which is longer than a normal call.
     static final Duration NETWORK_TIMEOUT = Duration.ofSeconds(20);
 
+    static final Duration MDNS_TIMEOUT = Duration.ofSeconds(4);
     static final Duration KEY_TIMEOUT = Duration.ofSeconds(5);
     // A full-resolution PNG can take a few seconds to encode on slow phones, and longer over Wi-Fi.
     static final Duration AUTH_TIMEOUT = Duration.ofSeconds(5);
@@ -47,6 +50,49 @@ public final class AdbService {
     private static final Pattern ROUTE = Pattern.compile("\\bdev (\\S+).*?\\bsrc (\\d{1,3}(?:\\.\\d{1,3}){3})");
     private static final Pattern MOBILE_DATA_DEV = Pattern.compile("rmnet.*|ccmni.*|v4-.*|lo|dummy.*");
     private static final Pattern HOST_PORT = Pattern.compile("[^\\s:]+(:\\d{1,5})?|\\[[0-9a-fA-F:]+](:\\d{1,5})?");
+
+    // The name can contain spaces ("adb-X (2)"), so the service type is what splits the line.
+    private static final Pattern MDNS_LINE =
+            Pattern.compile("(\\S.*?)\\s+(_[\\w-]+\\._tcp)\\.?\\s+(\\S+:\\d{1,5})(?:\\s.*)?");
+
+    /**
+     * The phone answered but refused this PC's key. Wireless debugging never asks "Allow debugging?" for an unknown
+     * PC: it has to be paired with a code (or allowed once over USB) first.
+     */
+    public static final class NotPairedException extends AdbException {
+        private final String hostPort;
+
+        NotPairedException(String hostPort) {
+            super("The phone at " + hostPort + " doesn't know this PC yet, so it has to be paired once.");
+            this.hostPort = hostPort;
+        }
+
+        public String hostPort() {
+            return hostPort;
+        }
+    }
+
+    /** One line of {@code adb mdns services}: a phone announcing itself on this network. */
+    public record MdnsService(String instanceName, String serviceType, String hostPort) {
+
+        /** {@code adb connect} works on this address (if the phone knows this PC). */
+        public boolean isConnectable() {
+            return serviceType.equals("_adb-tls-connect._tcp") || serviceType.equals("_adb._tcp");
+        }
+
+        /** The phone is showing its pairing code now. */
+        public boolean isPairing() {
+            return serviceType.equals("_adb-tls-pairing._tcp");
+        }
+
+        public boolean sameHost(String otherHostPort) {
+            return host(hostPort).equals(host(otherHostPort));
+        }
+
+        private static String host(String hostPort) {
+            return hostPort.replaceFirst(":\\d+$", "");
+        }
+    }
 
     private final ProcessRunner runner;
     private final Path adb;
@@ -89,6 +135,16 @@ public final class AdbService {
         return base.withDetails(v.get(0), v.get(1), v.get(2), sdk);
     }
 
+    /** Phones announcing adb on this network; empty when adb can't search, which is never worth an error. */
+    public List<MdnsService> discoverMdnsServices() {
+        try {
+            return parseMdnsServices(run("Find phones on Wi-Fi", MDNS_TIMEOUT, "mdns", "services"));
+        } catch (AdbException e) {
+            LOG.log(System.Logger.Level.INFO, e.getMessage());
+            return List.of();
+        }
+    }
+
     /** {@code adb -s <serial> tcpip <port>}: the phone's adb restarts listening on that port. */
     public String enableTcpIp(String serial, int port) {
         return run("Enable TCP/IP", NETWORK_TIMEOUT, "-s", serial, "tcpip", Integer.toString(port)).strip();
@@ -113,6 +169,10 @@ public final class AdbService {
         }
         // "connected to X" and "already connected to X" succeed; "failed/cannot/unable to connect" don't.
         if (!out.toLowerCase(Locale.ROOT).contains("connected to")) {
+            // No reason after the address means it was reached, but the TLS sign-in was refused.
+            if (out.equals("failed to connect to " + hostPort) && !hostPort.endsWith(":" + DEFAULT_PORT)) {
+                throw new NotPairedException(hostPort);
+            }
             String hint = networkHint(out);
             throw new AdbException("Could not connect to " + hostPort + ": " + firstLine(out) + ". "
                     + (hint.isEmpty() ? "Check the phone is on the same Wi-Fi and was set up with a USB cable." : hint));
@@ -205,6 +265,47 @@ public final class AdbService {
                     + "pairing code\" screen; they change each time it opens." : hint));
         }
         return out;
+    }
+
+    /**
+     * Connects to the phone that was just paired. adb often does this by itself, so it gets 2 s before we try; the
+     * connect port is a different one and is read from the phone's mDNS announcement.
+     *
+     * @return the serial it is connected as
+     */
+    public String connectPaired(String pairingHostPort) {
+        AdbException last = null;
+        for (int attempt = 1; attempt <= 5; attempt++) {
+            try {
+                Thread.sleep(1000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+            Optional<MdnsService> phone = discoverMdnsServices().stream()
+                    .filter(s -> s.isConnectable() && s.sameHost(pairingHostPort)).findFirst();
+            if (phone.isEmpty()) {
+                continue;
+            }
+            String hostPort = phone.get().hostPort();
+            String mdnsSerial = phone.get().instanceName() + "." + phone.get().serviceType();
+            try {
+                Optional<String> listed = listDevices().stream().filter(d -> d.state() == DeviceState.DEVICE)
+                        .map(Device::serial).filter(s -> s.equals(mdnsSerial) || s.equals(hostPort)).findFirst();
+                if (listed.isPresent()) {
+                    return listed.get();
+                }
+                if (attempt > 2) {
+                    connectWifi(hostPort);
+                    return hostPort;
+                }
+            } catch (AdbException e) {
+                last = e;
+            }
+        }
+        throw new AdbException("The phone is paired, but connecting didn't work"
+                + (last == null ? "." : " (" + last.getMessage() + ")")
+                + " Turn Wireless debugging off and on, then scan again and press Connect.");
     }
 
     /** Adds {@link #networkHint} to a timeout thrown by {@link #run}. */
@@ -358,6 +459,12 @@ public final class AdbService {
                     value(props, "device")));
         }
         return devices;
+    }
+
+    /** Parses {@code adb mdns services}; the header and lines that aren't a service are skipped. */
+    static List<MdnsService> parseMdnsServices(String stdout) {
+        return stdout.lines().map(l -> MDNS_LINE.matcher(l.strip())).filter(Matcher::matches)
+                .map(m -> new MdnsService(m.group(1), m.group(2), m.group(3))).toList();
     }
 
     /** One value per output line, in order; blank lines (unset props) become empty. Always returns {@code count}. */

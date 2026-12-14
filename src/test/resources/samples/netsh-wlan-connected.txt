@@ -1,0 +1,23 @@
+
+There is 1 interface on the system: 
+
+    Name                   : Wi-Fi
+    Description            : Realtek 8822CE Wireless LAN 802.11ac PCI-E NIC
+    GUID                   : 00000000-1111-2222-3333-444444444444
+    Physical address       : 02:00:00:00:00:01
+    State                  : connected
+    SSID                   : E027392
+    BSSID                  : 02:00:00:00:00:02
+    Network type           : Infrastructure
+    Radio type             : 802.11n
+    Authentication         : WPA2-Personal
+    Cipher                 : CCMP
+    Connection mode        : Auto Connect
+    Channel                : 1
+    Receive rate (Mbps)    : 72.2
+    Transmit rate (Mbps)   : 72.2
+    Signal                 : 100% 
+    Profile                : E027392 
+
+    Hosted network status  : Not available
+

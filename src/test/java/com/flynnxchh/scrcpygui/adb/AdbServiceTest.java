@@ -324,4 +324,74 @@ class AdbServiceTest {
         AdbException e = assertThrows(AdbException.class, () -> adb.sendKeyEvent("R58N12ABCDE", AdbKeyEvent.HOME));
         assertTrue(e.getMessage().contains("device offline"), e.getMessage());
     }
+
+    @Test
+    void mdnsServices_usesTheBundledAdb() throws IOException {
+        fake.whenArgs(List.of("mdns", "services"), ok(AdbParserTest.sample("adb-mdns-services.txt")));
+
+        assertEquals(3, adb.discoverMdnsServices().size());
+        assertEquals(List.of(new FakeProcessRunner.Call(List.of(ADB.toString(), "mdns", "services"), DIR)), fake.calls);
+    }
+
+    @Test
+    void mdnsServices_parsesEveryTypeWithAnyLineEnding() throws IOException {
+        for (String eol : List.of("\n", "\r\n")) {
+            String out = AdbParserTest.sample("adb-mdns-services.txt").replaceAll("\\R", eol);
+            List<AdbService.MdnsService> found = AdbService.parseMdnsServices(out);
+            assertEquals(List.of(
+                    new AdbService.MdnsService("adb-R58N12ABCDE-x7Yz1Q", "_adb-tls-connect._tcp", "10.203.18.11:41235"),
+                    new AdbService.MdnsService("adb-R58N12ABCDE-x7Yz1Q", "_adb-tls-pairing._tcp", "10.203.18.11:37099"),
+                    new AdbService.MdnsService("adb-8A2X0KL3M", "_adb._tcp", "10.203.18.25:5555")), found);
+            assertEquals(List.of(true, false, true), found.stream().map(AdbService.MdnsService::isConnectable).toList());
+            assertEquals(List.of(false, true, false), found.stream().map(AdbService.MdnsService::isPairing).toList());
+        }
+    }
+
+    @Test
+    void mdnsServices_emptyAndMalformedLines() throws IOException {
+        assertEquals(List.of(), AdbService.parseMdnsServices(AdbParserTest.sample("adb-mdns-services-empty.txt")));
+        assertEquals(List.of(), AdbService.parseMdnsServices(""));
+        assertEquals(List.of(new AdbService.MdnsService("adb-X (2)", "_adb-tls-connect._tcp", "10.0.0.5:41235")),
+                AdbService.parseMdnsServices("""
+                        List of discovered mdns services
+                        * daemon started successfully
+                        adb-NoAddress\t_adb._tcp
+                        adb-NoPort\t_adb._tcp\t10.0.0.5
+                        garbage
+                        adb-X (2)    _adb-tls-connect._tcp.    10.0.0.5:41235
+                        """));
+    }
+
+    @Test
+    void mdnsServices_failureOrTimeoutIsAnEmptyList() {
+        assertEquals(List.of(), adb.discoverMdnsServices(), "exit code -1");
+        fake.whenArgs(List.of("mdns", "services"), new ProcessResult(-1, "", "", true));
+        assertEquals(List.of(), adb.discoverMdnsServices());
+    }
+
+    /** Real output of the bundled adb when Wireless debugging refuses an unknown PC. */
+    @Test
+    void connect_refusedByWirelessDebugging_meansNotPaired() throws IOException {
+        fake.whenArgs(List.of("connect", "10.203.18.11:41235"), ok(AdbParserTest.sample("adb-connect-not-paired.txt")))
+                .whenArgs(List.of("connect", "10.203.18.11:5555"), ok("failed to connect to 10.203.18.11:5555\n"))
+                .whenArgs(List.of("connect", "10.203.18.12:41235"), ok(AdbParserTest.sample("adb-connect-refused.txt")));
+
+        assertEquals("10.203.18.11:41235", assertThrows(AdbService.NotPairedException.class,
+                () -> adb.connectWifi("10.203.18.11:41235")).hostPort());
+        assertSame(AdbException.class, assertThrows(AdbException.class,
+                () -> adb.connectWifi("10.203.18.11:5555")).getClass(), "5555 isn't Wireless debugging");
+        assertSame(AdbException.class, assertThrows(AdbException.class,
+                () -> adb.connectWifi("10.203.18.12:41235")).getClass(), "a network error");
+    }
+
+    @Test
+    void connectPaired_usesAdbsOwnConnection_elseConnectsToTheAnnouncedPort() throws IOException {
+        fake.whenArgs(List.of("mdns", "services"), ok(AdbParserTest.sample("adb-mdns-services.txt")))
+                .whenArgs(List.of("devices", "-l"), ok("adb-R58N12ABCDE-x7Yz1Q._adb-tls-connect._tcp device\n"));
+        assertEquals("adb-R58N12ABCDE-x7Yz1Q._adb-tls-connect._tcp", adb.connectPaired("10.203.18.11:37099"));
+
+        fake.whenArgs(List.of("devices", "-l"), ok("List of devices attached\n"))
+                .whenArgs(List.of("connect", "10.203.18.11:41235"), ok("connected to 10.203.18.11:41235\n"));
+        assertEquals("10.203.18.11:41235", adb.connectPaired("10.203.18.11:37099"));
+    }
 }

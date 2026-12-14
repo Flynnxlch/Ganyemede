@@ -13,6 +13,7 @@ import com.flynnxchh.scrcpygui.ui.LogPanel;
 import com.flynnxchh.scrcpygui.ui.MainController;
 import com.flynnxchh.scrcpygui.ui.Motion;
 import com.flynnxchh.scrcpygui.ui.ThemeManager;
+import com.flynnxchh.scrcpygui.util.NetworkInfoService;
 import com.flynnxchh.scrcpygui.util.SystemProcessRunner;
 import com.flynnxchh.scrcpygui.util.ToolPaths;
 import com.flynnxchh.scrcpygui.util.ToolValidator;
@@ -131,7 +132,7 @@ public class App extends Application {
         AdbService adb = new AdbService(runner, config.effectiveAdb(resolved), resolved.scrcpyDir());
         watcher = new DeviceWatcher(adb, controller.log(), Platform::runLater, controller::showDevices,
                 controller::onAdbError);
-        controller.attachAdb(adb, watcher, config);
+        controller.attachAdb(adb, watcher, new NetworkInfoService(runner), config);
         watcher.start();
         startLauncher(resolved);
         controller.log().info("Watching for devices with " + config.effectiveAdb(resolved));

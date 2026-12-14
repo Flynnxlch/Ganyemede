@@ -21,6 +21,7 @@ import com.flynnxchh.scrcpygui.settings.SettingsStore;
 import com.flynnxchh.scrcpygui.settings.Theme;
 import com.flynnxchh.scrcpygui.util.FakeProcess;
 import com.flynnxchh.scrcpygui.util.FakeProcessRunner;
+import com.flynnxchh.scrcpygui.util.NetworkInfoService;
 import com.flynnxchh.scrcpygui.util.ToolPaths;
 import com.flynnxchh.scrcpygui.util.ToolValidator;
 import java.io.IOException;
@@ -107,7 +108,8 @@ class DashboardTest {
             ToolPaths.Resolved tools = new ToolPaths.Resolved(dir, List.of());
             Path adb = dir.resolve("adb.exe");
             AdbService service = new AdbService(fake, adb, dir);
-            main.attachAdb(service, new DeviceWatcher(service, main.log(), Platform::runLater, l -> { }), config);
+            main.attachAdb(service, new DeviceWatcher(service, main.log(), Platform::runLater, l -> { }),
+                    new NetworkInfoService(fake, (host, port, timeout) -> false), config);
             launcher = new ScrcpyLauncher(fake, tools, adb, main.log(), Platform::runLater, main::onSessionStatus);
             main.attachLauncher(launcher, new CapabilitiesService(fake, tools, adb, main.log()));
             main.showDevices(List.of(A, B));

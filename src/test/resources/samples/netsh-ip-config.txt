@@ -1,0 +1,12 @@
+
+Configuration for interface "Wi-Fi"
+    DHCP enabled:                         Yes
+    IP Address:                           10.203.18.48
+    Subnet Prefix:                        10.203.18.0/24 (mask 255.255.255.0)
+    Default Gateway:                      10.203.18.11
+    Gateway Metric:                       0
+    InterfaceMetric:                      55
+    DNS servers configured through DHCP:  10.203.18.11
+    Register with which suffix:           Primary only
+    WINS servers configured through DHCP: None
+
