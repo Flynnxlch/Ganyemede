@@ -28,10 +28,6 @@
                     <graphic><FontIcon iconLiteral="fth-smartphone"/></graphic>
                     <tooltip><Tooltip text="Devices"/></tooltip>
                 </Button>
-                <Button fx:id="navSessions" styleClass="rail-item" accessibleText="Sessions">
-                    <graphic><FontIcon iconLiteral="fth-activity"/></graphic>
-                    <tooltip><Tooltip text="Sessions"/></tooltip>
-                </Button>
                 <Button fx:id="navLibrary" styleClass="rail-item" accessibleText="Library">
                     <graphic><FontIcon iconLiteral="fth-film"/></graphic>
                     <tooltip><Tooltip text="Library"/></tooltip>
@@ -98,7 +94,6 @@
                             <fx:include fx:id="recent" source="recent-sessions.fxml" GridPane.columnIndex="2"/>
                         </GridPane>
                     </GridPane>
-                    <fx:include fx:id="sessions" source="sessions.fxml" visible="false"/>
                     <fx:include fx:id="library" source="library.fxml" visible="false"/>
                     <fx:include fx:id="settings" source="settings.fxml" visible="false"/>
                     <LogPanel fx:id="logPanel" visible="false"/>

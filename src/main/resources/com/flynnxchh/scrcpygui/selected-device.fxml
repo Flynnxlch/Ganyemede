@@ -32,7 +32,8 @@
                 </VBox>
                 <GridPane styleClass="facts">
                     <columnConstraints>
-                        <ColumnConstraints/>
+                        <!-- Labels never shrink; a long value is cut instead. -->
+                        <ColumnConstraints minWidth="-Infinity"/>
                         <ColumnConstraints hgrow="ALWAYS" halignment="RIGHT" minWidth="0"/>
                     </columnConstraints>
                     <Label text="Model" styleClass="fact-label" GridPane.rowIndex="0"/>
@@ -41,8 +42,6 @@
                     <Label fx:id="android" styleClass="fact-value" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
                     <Label text="Connection" styleClass="fact-label" GridPane.rowIndex="2"/>
                     <Label fx:id="connection" styleClass="fact-value" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
-                    <Label text="Serial" styleClass="fact-label" GridPane.rowIndex="3"/>
-                    <Label fx:id="serial" styleClass="fact-value" GridPane.columnIndex="1" GridPane.rowIndex="3"/>
                 </GridPane>
             </VBox>
         </ScrollPane>

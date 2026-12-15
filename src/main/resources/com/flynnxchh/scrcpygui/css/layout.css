@@ -87,11 +87,6 @@
     -fx-alignment: center-left;
 }
 
-.page-column,
-.side-column {
-    -fx-spacing: 16;
-}
-
 /* Settings page */
 .settings-page {
     -fx-spacing: 16;
@@ -103,14 +98,19 @@
     -fx-padding: 16 24 16 24;
 }
 
-.settings-cards,
-.side-cards {
+.settings-body {
     -fx-spacing: 16;
 }
 
-.side-cards {
-    -fx-min-width: 300;
-    -fx-max-width: 300;
+.card.settings-nav {
+    -fx-spacing: 4;
+    -fx-padding: 12;
+    -fx-min-width: 200;
+    -fx-max-width: 200;
+}
+
+.behaviour-group {
+    -fx-spacing: 6;
 }
 
 /* Low windows, e.g. 1080p at 150 % scaling: MainController sets :compact from the height. */

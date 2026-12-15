@@ -66,14 +66,6 @@
     -fx-icon-color: -color-danger-fg;
 }
 
-/* Behaviour buttons: gray when off; the theme paints the selected (on) state with its accent color. */
-.behaviour-box .toggle-button {
-    -fx-min-height: 36;
-    -fx-background-radius: 999;
-    -fx-border-radius: 999;
-    -color-button-bg: -color-neutral-muted;
-}
-
 /* StatusText (§6.6): plain text at rest; the wash is only visible while the status changes. */
 .status-label {
     -fx-font-family: "Inter Tabular Medium";
@@ -368,6 +360,59 @@
 
 .record-toggle:selected {
     -fx-background-color: -color-danger-muted, -color-danger-subtle;
+}
+
+/* Behaviour toggles in Quick actions: on = accent, like a filter that is on. */
+.behaviour-toggle:selected {
+    -fx-background-color: -color-accent-muted, -color-accent-subtle;
+}
+
+.behaviour-toggle:selected .ikonli-font-icon {
+    -fx-icon-color: -color-accent-fg;
+}
+
+.group-label {
+    -fx-text-fill: -color-fg-muted;
+    -fx-font-size: 12px;
+}
+
+/* Settings page: the section list */
+.settings-nav-item {
+    -fx-cursor: hand;
+    -fx-alignment: center-left;
+    -fx-graphic-text-gap: 12;
+    -fx-padding: 0 14 0 14;
+    -fx-min-height: 40;
+    -fx-text-fill: -color-fg-muted;
+    -fx-background-color: transparent;
+    -fx-background-radius: 12;
+    -fx-border-color: transparent;
+    -fx-effect: none;
+}
+
+.settings-nav-item .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-icon-size: 16;
+}
+
+.settings-nav-item:hover {
+    -fx-background-color: -color-neutral-subtle;
+    -fx-text-fill: -color-fg-default;
+}
+
+.settings-nav-item:active {
+    -fx-font-family: "Inter Tabular Medium";
+    -fx-text-fill: -color-fg-default;
+    -fx-background-color: -color-accent-subtle;
+}
+
+.settings-nav-item:active .ikonli-font-icon {
+    -fx-icon-color: -color-accent-fg;
+}
+
+.settings-nav-item:focus-visible {
+    -fx-background-color: -color-accent-emphasis, -color-bg-subtle;
+    -fx-background-insets: 0, 2;
 }
 
 .record-toggle:selected .ikonli-font-icon {
@@ -740,8 +785,7 @@
 /* A ring outside the control where the fill itself carries the on/off state. */
 .toggle-switch:focus-visible > .thumb-area,
 .check-box:focus-visible > .box,
-.hyperlink:focus-visible,
-.behaviour-box .toggle-button:focus-visible {
+.hyperlink:focus-visible {
     -fx-border-color: -color-accent-emphasis;
     -fx-border-width: 2;
     -fx-border-insets: -4;

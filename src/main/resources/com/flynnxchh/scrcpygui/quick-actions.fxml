@@ -3,7 +3,6 @@
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
-<?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.ToggleButton?>
 <?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.FlowPane?>
@@ -12,7 +11,8 @@
 <?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<!-- Quick actions (DESIGN-GUI.md §2): phone keys, screenshot, Record, and the command preview. -->
+<!-- Quick actions (DESIGN-GUI.md §2): phone keys, screenshot and Record, then the Behaviour toggles. Every button is
+     an icon, so each has a tooltip with its name. -->
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" styleClass="card"
       fx:controller="com.flynnxchh.scrcpygui.ui.QuickActionsController">
     <HBox styleClass="card-header">
@@ -60,12 +60,31 @@
             </ToggleButton>
         </FlowPane>
     </ScrollPane>
-    <HBox styleClass="command-pill">
-        <TextField fx:id="command" editable="false" styleClass="mono" HBox.hgrow="ALWAYS"
-                   promptText="Select a device to see the command" accessibleText="Command preview"/>
-        <Button fx:id="copy" styleClass="btn-plain-icon" accessibleText="Copy command">
-            <graphic><FontIcon iconLiteral="fth-copy"/></graphic>
-            <tooltip><Tooltip text="Copy command"/></tooltip>
-        </Button>
-    </HBox>
+    <!-- Applied on click; a running mirror restarts. On = highlighted. -->
+    <VBox styleClass="behaviour-group">
+        <Label text="Behaviour" styleClass="group-label"/>
+        <FlowPane fx:id="behaviourBox" hgap="8" vgap="8">
+            <ToggleButton fx:id="control" styleClass="btn-icon, behaviour-toggle" accessibleText="Control device">
+                <graphic><FontIcon iconLiteral="fth-mouse-pointer"/></graphic>
+                <tooltip><Tooltip text="Control device: off = view only, mouse and keyboard don't reach the phone"/></tooltip>
+            </ToggleButton>
+            <ToggleButton fx:id="stayAwake" styleClass="btn-icon, behaviour-toggle" accessibleText="Stay awake while charging">
+                <graphic><FontIcon iconLiteral="fth-coffee"/></graphic>
+                <tooltip><Tooltip text="Stay awake while charging: the phone doesn't sleep while scrcpy runs and it's plugged in"/></tooltip>
+            </ToggleButton>
+            <ToggleButton fx:id="showTouches" styleClass="btn-icon, behaviour-toggle" accessibleText="Show touches">
+                <graphic><FontIcon iconLiteral="fth-crosshair"/></graphic>
+                <tooltip><Tooltip text="Show touches: draws your taps on the phone's screen"/></tooltip>
+            </ToggleButton>
+            <ToggleButton fx:id="turnScreenOff" styleClass="btn-icon, behaviour-toggle" accessibleText="Turn screen off">
+                <graphic><FontIcon iconLiteral="fth-eye-off"/></graphic>
+                <tooltip><Tooltip text="Turn screen off: the phone goes dark, you still see and control it here. With Stay awake, a charging phone stays usable"/></tooltip>
+            </ToggleButton>
+            <ToggleButton fx:id="powerOffOnClose" styleClass="btn-icon, behaviour-toggle" accessibleText="Power off on close">
+                <graphic><FontIcon iconLiteral="fth-zap-off"/></graphic>
+                <tooltip><Tooltip text="Power off on close: turns the phone's screen off when the mirror closes"/></tooltip>
+            </ToggleButton>
+        </FlowPane>
+        <Label fx:id="behaviourHint" wrapText="true" visible="false" managed="false" styleClass="field-hint"/>
+    </VBox>
 </VBox>

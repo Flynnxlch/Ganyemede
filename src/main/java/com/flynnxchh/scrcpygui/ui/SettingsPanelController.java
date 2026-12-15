@@ -26,10 +26,12 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import javafx.beans.binding.Bindings;
-import javafx.beans.binding.DoubleBinding;
+import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.SimpleBooleanProperty;
+import javafx.css.PseudoClass;
+import javafx.scene.Node;
 import javafx.beans.value.ObservableValue;
 import javafx.fxml.FXML;
 import javafx.scene.control.Button;
@@ -38,10 +40,11 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Slider;
 import javafx.scene.control.Spinner;
+import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.SpinnerValueFactory.IntegerSpinnerValueFactory;
-import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 import javafx.util.StringConverter;
@@ -49,19 +52,31 @@ import javafx.util.StringConverter;
 /**
  * Wiring for settings.fxml: controls ⇄ {@link ScrcpyOptions} (CLAUDE.md §10). Holds no device logic; MainController
  * loads a device's saved options with {@link #load} and listens to {@link #optionsProperty()}. The dashboard's stream
- * card shows some of the same controls through {@link #mirror}.
+ * card shows some of the same controls through {@link #mirror}, and the quick actions card the Behaviour toggles
+ * through {@link #mirrorBehaviour}. The page shows one section at a time, picked in its side list.
  */
 public class SettingsPanelController {
 
     static final String AUTOMATIC = "Automatic";
     private static final int CUSTOM_QUALITY = -1;
-    /** Video and Audio sit side by side when each column gets at least this much width. */
-    private static final double MIN_COLUMN = 240;
+    private static final PseudoClass ACTIVE = PseudoClass.getPseudoClass("active");
 
     @FXML private Label deviceLabel;
-    @FXML private FlowPane streamColumns;
+    @FXML private Button navVideo;
+    @FXML private Button navAudio;
+    @FXML private Button navInput;
+    @FXML private Button navWindow;
+    @FXML private Button navRecording;
+    @FXML private Button navApp;
+    @FXML private StackPane sections;
     @FXML private VBox videoCard;
-    @FXML private VBox audioColumn;
+    @FXML private VBox audioCard;
+    @FXML private VBox inputCard;
+    @FXML private VBox windowCard;
+    @FXML private VBox recordingCard;
+    @FXML private VBox appCard;
+    @FXML private TextField command;
+    @FXML private Button copyCommand;
     @FXML private Button apply;
     @FXML private Label pendingHint;
     @FXML private ComboBox<Preset> preset;
@@ -101,13 +116,13 @@ public class SettingsPanelController {
     @FXML private Button placeNextToApp;
     @FXML private Spinner<Integer> windowWidth;
     @FXML private Spinner<Integer> windowHeight;
-    @FXML private VBox behaviourBox;
-    @FXML private Label behaviourHint;
-    @FXML private ToggleButton control;
-    @FXML private ToggleButton stayAwake;
-    @FXML private ToggleButton showTouches;
-    @FXML private ToggleButton turnScreenOff;
-    @FXML private ToggleButton powerOffOnClose;
+    // Behaviour: shown and clicked in the quick actions card (mirrorBehaviour), saved with the other options here.
+    private final BooleanProperty control = new SimpleBooleanProperty(true);
+    private final BooleanProperty stayAwake = new SimpleBooleanProperty();
+    private final BooleanProperty showTouches = new SimpleBooleanProperty();
+    private final BooleanProperty turnScreenOff = new SimpleBooleanProperty();
+    private final BooleanProperty powerOffOnClose = new SimpleBooleanProperty();
+    private List<ToggleButton> behaviourViews = List.of();
     @FXML private ComboBox<RecordFormat> recordFormat;
     @FXML private CheckBox recordWithoutWindow;
     @FXML private Label recordHint;
@@ -242,14 +257,15 @@ public class SettingsPanelController {
             loading = false;
             userEdit();
         });
-        // Side by side when there's room for two columns, stacked otherwise; -1 keeps rounding from wrapping early.
-        DoubleBinding column = Bindings.createDoubleBinding(() -> {
-            double w = streamColumns.getWidth();
-            return w >= 2 * MIN_COLUMN + streamColumns.getHgap()
-                    ? Math.floor((w - streamColumns.getHgap()) / 2) - 1 : w;
-        }, streamColumns.widthProperty());
-        videoCard.prefWidthProperty().bind(column);
-        audioColumn.prefWidthProperty().bind(column);
+        Map<Button, Node> pages = Map.of(navVideo, videoCard, navAudio, audioCard, navInput, inputCard,
+                navWindow, windowCard, navRecording, recordingCard, navApp, appCard);
+        pages.forEach((nav, page) -> nav.setOnAction(e -> pages.forEach((n, p) -> {
+            boolean shown = n == nav;
+            p.setVisible(shown);
+            p.setManaged(shown); // the page is as tall as the section shown, not the tallest one
+            n.pseudoClassStateChanged(ACTIVE, shown);
+        })));
+        navVideo.fire();
         load(ScrcpyOptions.defaults(), Preset.CUSTOM);
     }
 
@@ -279,9 +295,18 @@ public class SettingsPanelController {
                 : "Settings for " + name);
     }
 
-    /** Fires when a Behaviour button is clicked. They apply at once, so they aren't edits waiting for Apply. */
+    /** The Behaviour toggles, in the order control, stay awake, show touches, screen off, power off on close. */
+    void mirrorBehaviour(List<ToggleButton> views) {
+        List<BooleanProperty> values = List.of(control, stayAwake, showTouches, turnScreenOff, powerOffOnClose);
+        for (int i = 0; i < values.size(); i++) {
+            views.get(i).selectedProperty().bindBidirectional(values.get(i));
+        }
+        behaviourViews = views;
+    }
+
+    /** Fires when a Behaviour toggle is clicked. They apply at once, so they aren't edits waiting for Apply. */
     void setOnBehaviour(Runnable r) {
-        for (ToggleButton b : List.of(control, stayAwake, showTouches, turnScreenOff, powerOffOnClose)) {
+        for (ToggleButton b : behaviourViews) {
             b.setOnAction(e -> {
                 options.set(read());
                 updateEnabled(); // Control device decides whether the Input card is usable
@@ -290,20 +315,28 @@ public class SettingsPanelController {
         }
     }
 
-    /** A click restarts a running mirror, so the buttons lock while that would do harm. */
-    void setBehaviourLock(boolean starting, boolean recording) {
-        behaviourBox.setDisable(starting || recording);
-        behaviourHint.setText(recording ? "Locked while recording: a change restarts scrcpy and would split the video."
-                : "Applied when you click. A running mirror restarts.");
-    }
-
     /** The App card: not per device, applied at once. */
     void setAppActions(Runnable onToolPaths, Runnable onSaveFolders, Consumer<Boolean> onDarkTheme,
                        Consumer<Boolean> onReducedMotion) {
         toolPaths.setOnAction(e -> onToolPaths.run());
         saveFolders.setOnAction(e -> onSaveFolders.run());
         darkTheme.selectedProperty().addListener((o, a, on) -> onDarkTheme.accept(on));
+
         reducedMotion.selectedProperty().addListener((o, a, on) -> onReducedMotion.accept(on));
+    }
+
+    void setOnCopyCommand(Runnable r) {
+        copyCommand.setOnAction(e -> r.run());
+    }
+
+    /** @param preview the full scrcpy command, or empty when there is none */
+    void showCommand(String preview) {
+        // Without the folder, so the flags fit; Copy takes the full command.
+        String shown = preview.replaceFirst("^.*?scrcpy\\.exe\"?", "scrcpy.exe");
+        if (!command.getText().equals(shown)) {
+            command.setText(shown);
+        }
+        copyCommand.setDisable(preview.isEmpty());
     }
 
     void showAppSettings(boolean dark, boolean reduced) {
@@ -392,11 +425,11 @@ public class SettingsPanelController {
             windowY.getValueFactory().setValue(o.windowY().orElse(0));
             windowWidth.getValueFactory().setValue(o.windowWidth());
             windowHeight.getValueFactory().setValue(o.windowHeight());
-            control.setSelected(o.control());
-            stayAwake.setSelected(o.stayAwake());
-            showTouches.setSelected(o.showTouches());
-            turnScreenOff.setSelected(o.turnScreenOff());
-            powerOffOnClose.setSelected(o.powerOffOnClose());
+            control.set(o.control());
+            stayAwake.set(o.stayAwake());
+            showTouches.set(o.showTouches());
+            turnScreenOff.set(o.turnScreenOff());
+            powerOffOnClose.set(o.powerOffOnClose());
         } finally {
             loading = false;
         }
@@ -500,11 +533,11 @@ public class SettingsPanelController {
                 .windowPosition(pos ? OptionalInt.of(windowX.getValue()) : OptionalInt.empty(),
                         pos ? OptionalInt.of(windowY.getValue()) : OptionalInt.empty())
                 .windowSize(windowWidth.getValue(), windowHeight.getValue())
-                .control(control.isSelected())
-                .stayAwake(stayAwake.isSelected())
-                .showTouches(showTouches.isSelected())
-                .turnScreenOff(turnScreenOff.isSelected())
-                .powerOffOnClose(powerOffOnClose.isSelected())
+                .control(control.get())
+                .stayAwake(stayAwake.get())
+                .showTouches(showTouches.get())
+                .turnScreenOff(turnScreenOff.get())
+                .powerOffOnClose(powerOffOnClose.get())
                 .cameraFacing(Objects.requireNonNullElse(cameraFacing.getValue(), Optional.<CameraFacing>empty())
                         .orElse(null))
                 .cameraSize(AUTOMATIC.equals(camSize) ? null : camSize)
@@ -537,7 +570,7 @@ public class SettingsPanelController {
         recordWithoutWindow.setDisable(!recordArmed);
         recordHint.setVisible(!recordArmed);
         recordHint.setManaged(!recordArmed);
-        boolean controlOn = control.isSelected();
+        boolean controlOn = control.get();
         inputBox.setDisable(!controlOn);
         inputBox.getStyleClass().remove("hatched");
         if (!controlOn) {

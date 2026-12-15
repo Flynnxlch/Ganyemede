@@ -28,7 +28,6 @@ public class SessionPanelController {
     @FXML private Label model;
     @FXML private Label android;
     @FXML private Label connection;
-    @FXML private Label serial;
     @FXML private Label hint;
     @FXML private Label summary;
     @FXML private Label summaryCaption;
@@ -54,7 +53,6 @@ public class SessionPanelController {
                 + d.model().map(m -> m.replace('_', ' ')).orElse("—"));
         android.setText(androidText(d));
         connection.setText(d.wifi() ? "Wi-Fi" : "USB");
-        serial.setText(d.serial());
         setHint(hints(d, session));
         summary.setText(summary(o));
         summaryCaption.setText((preset == Preset.CUSTOM ? "Custom" : preset.label() + " preset")

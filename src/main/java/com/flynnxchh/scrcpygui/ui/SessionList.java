@@ -9,17 +9,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;
 import javafx.geometry.Pos;
 import javafx.scene.AccessibleRole;
 import javafx.scene.Node;
-import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-import org.kordamp.ikonli.javafx.FontIcon;
 
 /** Launches as rows: device, time and duration, status. Rows are reused, so a status change animates in place. */
 public final class SessionList extends VBox {
@@ -34,15 +30,9 @@ public final class SessionList extends VBox {
     }
 
     private final Map<Key, Row> rows = new HashMap<>();
-    private Consumer<HistoryEntry> onCopy; // null = no copy button
 
     public SessionList() {
         setAccessibleRole(AccessibleRole.LIST_VIEW);
-    }
-
-    /** Adds a "Copy command" button to each row. Call before the first {@link #show}. */
-    void setOnCopy(Consumer<HistoryEntry> action) {
-        onCopy = action;
     }
 
     void show(List<HistoryEntry> sessions) {
@@ -59,8 +49,7 @@ public final class SessionList extends VBox {
         }
     }
 
-    /** Also used by the Sessions page's cards. */
-    static void showStatus(StatusText status, HistoryEntry h) {
+    private static void showStatus(StatusText status, HistoryEntry h) {
         Key key = Key.of(h);
         switch (h.status().state()) {
             case IDLE, STARTING -> status.show(key, Tone.BUSY, "Starting");
@@ -85,14 +74,6 @@ public final class SessionList extends VBox {
             HBox.setHgrow(text, Priority.ALWAYS);
             status.setMinWidth(USE_PREF_SIZE);
             getChildren().setAll(text, status);
-            if (onCopy != null) {
-                Button copy = new Button(null, new FontIcon("fth-copy"));
-                copy.getStyleClass().add("btn-plain-icon");
-                copy.setTooltip(new Tooltip("Copy command"));
-                copy.setAccessibleText("Copy the command of this " + h.deviceName() + " session");
-                copy.setOnAction(e -> onCopy.accept(h));
-                getChildren().add(copy);
-            }
         }
 
         void update(HistoryEntry h, Instant now) {

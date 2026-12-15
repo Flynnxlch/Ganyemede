@@ -79,7 +79,6 @@ public class MainController {
 
     @FXML private StackPane root;
     @FXML private Button navDevices;
-    @FXML private Button navSessions;
     @FXML private Button navLibrary;
     @FXML private Button navLogs;
     @FXML private Button navSettings;
@@ -91,7 +90,6 @@ public class MainController {
     @FXML private Button themeButton;
     @FXML private FontIcon themeIcon;
     @FXML private Node devicesPage;
-    @FXML private Node sessions;
     @FXML private Node library;
     @FXML private Node settings;
     @FXML private LogPanel logPanel;
@@ -102,7 +100,6 @@ public class MainController {
     @FXML private QuickActionsController quickController;
     @FXML private StreamCardController streamController;
     @FXML private RecentSessionsController recentController;
-    @FXML private SessionsController sessionsController;
     @FXML private LibraryController libraryController;
     @FXML private SettingsPanelController settingsController;
 
@@ -155,7 +152,6 @@ public class MainController {
             }
         });
         navDevices.setOnAction(e -> showPage(navDevices, devicesPage));
-        navSessions.setOnAction(e -> showPage(navSessions, sessions));
         navLibrary.setOnAction(e -> {
             showPage(navLibrary, library);
             libraryController.reload();
@@ -170,11 +166,10 @@ public class MainController {
         devicesController.selected().addListener((o, old, now) -> refresh());
         selectedController.init(onSelected(this::startOrStop));
         quickController.init(key -> onSelected(d -> sendKey(d, key)).run(), onSelected(this::takeScreenshot),
-                armed -> onSelected(d -> arm(d, armed)).run(), onSelected(this::copyCommand));
+                armed -> onSelected(d -> arm(d, armed)).run(), settingsController);
+        settingsController.setOnCopyCommand(onSelected(this::copyCommand));
         streamController.init(settingsController, navSettings::fire);
         recentController.init(navLogs::fire);
-        sessionsController.init(this::stop, serial -> pending.get(serial) == Pending.STOPPING,
-                h -> copy(h.command(), "Command copied"));
         settingsController.setOnApply(onSelected(d -> {
             if (saveSettings()) {
                 restartIfRunning(d);
@@ -320,10 +315,10 @@ public class MainController {
     }
 
     private void showPage(Button nav, Node page) {
-        for (Node p : List.of(devicesPage, sessions, library, settings, logPanel)) {
+        for (Node p : List.of(devicesPage, library, settings, logPanel)) {
             p.setVisible(p == page);
         }
-        for (Button b : List.of(navDevices, navSessions, navLibrary, navLogs, navSettings)) {
+        for (Button b : List.of(navDevices, navLibrary, navLogs, navSettings)) {
             b.pseudoClassStateChanged(ACTIVE, b == nav);
             b.setAccessibleText(pageName(b) + (b == nav ? CURRENT_PAGE : ""));
         }
@@ -400,15 +395,17 @@ public class MainController {
         settingsController.setRecordArmed(armed);
         if (d == null) {
             selectedController.showNone();
-            quickController.update(false, false, false, false, "");
-            settingsController.setBehaviourLock(false, false);
+            quickController.update(false, false, false, false);
+            quickController.setBehaviourLock(false, false);
+            settingsController.showCommand("");
         } else {
             DeviceStatus s = statusOf(d);
             ScrcpyOptions shown = settingsController.optionsProperty().get();
             selectedController.show(d, s, status(d.serial()), canStart(d), DeviceCapabilities.gate(shown, d),
                     settingsController.preset(), hasUnappliedChanges());
-            quickController.update(canAdb(d), shooting, armed, !busy(d), command(d));
-            settingsController.setBehaviourLock(s.waiting(), busy(d) && armed);
+            quickController.update(canAdb(d), shooting, armed, !busy(d));
+            quickController.setBehaviourLock(s.waiting(), busy(d) && armed);
+            settingsController.showCommand(command(d));
         }
         showTimes();
     }
@@ -422,7 +419,6 @@ public class MainController {
     private void showTimes() {
         List<HistoryEntry> history = launcher == null ? List.of() : launcher.history();
         recentController.show(history);
-        sessionsController.show(history);
         Device d = devicesController.selected().get();
         selectedController.showRecording(d == null || launcher == null ? null : launcher.recording(d.serial())
                 .map(r -> SessionPanelController.elapsed(Duration.between(r.since(), Instant.now()))).orElse(null));
@@ -512,7 +508,7 @@ public class MainController {
         run(d.serial(), Pending.STARTING, () -> l.start(d, o));
     }
 
-    /** By serial, so the Sessions page can stop a mirror whose phone is no longer listed. */
+    /** By serial: the device may have been removed from the list in the meantime. */
     private void stop(String serial) {
         ScrcpyLauncher l = launcher;
         if (l == null || pending.containsKey(serial)) {

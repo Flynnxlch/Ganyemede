@@ -8,16 +8,16 @@
 <?import javafx.scene.control.ScrollPane?>
 <?import javafx.scene.control.Slider?>
 <?import javafx.scene.control.Spinner?>
-<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.control.TextField?>
 <?import javafx.scene.control.Tooltip?>
-<?import javafx.scene.layout.FlowPane?>
 <?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <!--
-  The Settings page (CLAUDE.md §10): a fixed bar with the preset and Apply, then the cards. Labels sit above controls
-  so narrow columns never clip.
+  The Settings page (CLAUDE.md §10): a fixed bar with the preset and Apply, then a list of sections on the left and the
+  chosen section on the right. The Behaviour buttons are in the Quick actions card on the Devices page.
 -->
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" styleClass="settings-page"
       fx:controller="com.flynnxchh.scrcpygui.ui.SettingsPanelController">
@@ -41,10 +41,30 @@
         </Button>
     </HBox>
 
-    <ScrollPane fitToWidth="true" styleClass="edge-to-edge, clear-scroll" VBox.vgrow="ALWAYS">
-    <HBox styleClass="settings-cards">
-        <FlowPane fx:id="streamColumns" hgap="16" vgap="16" HBox.hgrow="ALWAYS">
-            <VBox fx:id="videoCard" styleClass="card" spacing="10">
+    <HBox styleClass="settings-body" VBox.vgrow="ALWAYS">
+    <VBox styleClass="card, settings-nav">
+        <Button fx:id="navVideo" text="Video" styleClass="settings-nav-item" maxWidth="Infinity">
+            <graphic><FontIcon iconLiteral="fth-film"/></graphic>
+        </Button>
+        <Button fx:id="navAudio" text="Audio" styleClass="settings-nav-item" maxWidth="Infinity">
+            <graphic><FontIcon iconLiteral="fth-volume-2"/></graphic>
+        </Button>
+        <Button fx:id="navInput" text="Input" styleClass="settings-nav-item" maxWidth="Infinity">
+            <graphic><FontIcon iconLiteral="fth-type"/></graphic>
+        </Button>
+        <Button fx:id="navWindow" text="Window" styleClass="settings-nav-item" maxWidth="Infinity">
+            <graphic><FontIcon iconLiteral="fth-monitor"/></graphic>
+        </Button>
+        <Button fx:id="navRecording" text="Recording" styleClass="settings-nav-item" maxWidth="Infinity">
+            <graphic><FontIcon iconLiteral="fth-video"/></graphic>
+        </Button>
+        <Button fx:id="navApp" text="App" styleClass="settings-nav-item" maxWidth="Infinity">
+            <graphic><FontIcon iconLiteral="fth-sliders"/></graphic>
+        </Button>
+    </VBox>
+    <ScrollPane fitToWidth="true" styleClass="edge-to-edge, clear-scroll" HBox.hgrow="ALWAYS">
+    <StackPane fx:id="sections" alignment="TOP_LEFT">
+            <VBox fx:id="videoCard" styleClass="card, settings-section" spacing="10">
                 <Label text="Video" styleClass="card-title"/>
                         <VBox styleClass="field">
                     <Label text="Resolution" labelFor="$resolution"/>
@@ -113,8 +133,7 @@
                 </VBox>
             </VBox>
 
-            <VBox fx:id="audioColumn" styleClass="side-column">
-            <VBox styleClass="card" spacing="10">
+            <VBox fx:id="audioCard" styleClass="card, settings-section" spacing="10">
                 <Label text="Audio" styleClass="card-title"/>
                         <Label fx:id="audioHint" text="Audio forwarding requires Android 11 (API 30) or newer."
                        wrapText="true" visible="false" managed="false" styleClass="field-hint"/>
@@ -137,7 +156,7 @@
                 </VBox>
             </VBox>
 
-            <VBox styleClass="card" spacing="10">
+            <VBox fx:id="inputCard" styleClass="card, settings-section" spacing="10">
                 <Label text="Input" styleClass="card-title"/>
                 <Label fx:id="inputHint" text="Control device is off, so no keyboard, mouse or gamepad input reaches the phone." wrapText="true" visible="false" managed="false"
                                styleClass="field-hint"/>
@@ -172,11 +191,7 @@
                     </CheckBox>
                 </VBox>
             </VBox>
-            </VBox>
-        </FlowPane>
-
-        <VBox styleClass="side-cards">
-        <VBox styleClass="card" spacing="10">
+        <VBox fx:id="windowCard" styleClass="card, settings-section" spacing="10">
         <Label text="Window" styleClass="card-title"/>
         <CheckBox fx:id="alwaysOnTop" text="Always on top"/>
         <CheckBox fx:id="fullscreen" text="Fullscreen"/>
@@ -217,27 +232,7 @@
         </HBox>
 
         </VBox>
-        <VBox styleClass="card" spacing="10">
-        <Label text="Behaviour" styleClass="card-title"/>
-        <VBox fx:id="behaviourBox" spacing="8" styleClass="behaviour-box">
-            <ToggleButton fx:id="control" text="Control device" selected="true" maxWidth="Infinity">
-                <tooltip><Tooltip text="Off = view only: mouse and keyboard don't reach the phone"/></tooltip>
-            </ToggleButton>
-            <ToggleButton fx:id="stayAwake" text="Stay awake while charging" maxWidth="Infinity">
-                <tooltip><Tooltip text="The phone doesn't go to sleep while scrcpy runs, as long as it's plugged in (USB or a charger)"/></tooltip>
-            </ToggleButton>
-            <ToggleButton fx:id="showTouches" text="Show touches" maxWidth="Infinity"/>
-            <ToggleButton fx:id="turnScreenOff" text="Turn screen off" maxWidth="Infinity">
-                <tooltip><Tooltip text="The phone's screen goes dark right away; you still see and control it here"/></tooltip>
-            </ToggleButton>
-            <ToggleButton fx:id="powerOffOnClose" text="Power off on close" maxWidth="Infinity"/>
-        </VBox>
-        <Label fx:id="behaviourHint" wrapText="true" styleClass="field-hint"/>
-        <Label text="Tip: turn on Stay awake and Turn screen off to keep a charging phone controllable with its screen dark."
-               wrapText="true" styleClass="field-hint"/>
-
-        </VBox>
-        <VBox styleClass="card" spacing="10">
+        <VBox fx:id="recordingCard" styleClass="card, settings-section" spacing="10">
         <Label text="Recording" styleClass="card-title"/>
         <VBox styleClass="field">
             <Label text="Format" labelFor="$recordFormat"/>
@@ -249,14 +244,27 @@
         <Label fx:id="recordHint" text="Turn on Record under Quick actions to record without a window." wrapText="true"
                styleClass="field-hint"/>
         </VBox>
-        <VBox styleClass="card" spacing="10">
+        <VBox fx:id="appCard" styleClass="card, settings-section" spacing="10">
             <Label text="App" styleClass="card-title"/>
             <ToggleSwitch fx:id="darkTheme" text="Dark theme"/>
             <ToggleSwitch fx:id="reducedMotion" text="Reduced motion"/>
             <Button fx:id="toolPaths" text="Tool paths…" maxWidth="Infinity" styleClass="btn-outline"/>
             <Button fx:id="saveFolders" text="Save folders…" maxWidth="Infinity" styleClass="btn-outline"/>
+            <VBox styleClass="field">
+                <Label text="scrcpy command" labelFor="$command"/>
+                <HBox styleClass="command-pill">
+                    <TextField fx:id="command" editable="false" styleClass="mono" HBox.hgrow="ALWAYS"
+                               promptText="Select a device to see the command" accessibleText="Command preview"/>
+                    <Button fx:id="copyCommand" styleClass="btn-plain-icon" accessibleText="Copy command">
+                        <graphic><FontIcon iconLiteral="fth-copy"/></graphic>
+                        <tooltip><Tooltip text="Copy command"/></tooltip>
+                    </Button>
+                </HBox>
+                <Label text="What Start runs for the selected device, with the settings shown here." wrapText="true"
+                       styleClass="field-hint"/>
+            </VBox>
         </VBox>
-        </VBox>
-    </HBox>
+    </StackPane>
     </ScrollPane>
+    </HBox>
 </VBox>

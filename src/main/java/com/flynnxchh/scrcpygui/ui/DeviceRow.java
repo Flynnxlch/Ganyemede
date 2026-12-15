@@ -101,9 +101,10 @@ final class DeviceRow extends HBox {
         name.setText(d.displayName());
         List<String> facts = new ArrayList<>();
         d.androidRelease().ifPresent(v -> facts.add("Android " + v));
-        d.sdkInt().ifPresent(v -> facts.add("API " + v));
-        facts.add(d.serial());
+        d.sdkInt().ifPresent(v -> facts.add("API " + v)); // no serial: Wi-Fi ones are long and mean nothing to people
         subtitle.setText(String.join(" · ", facts));
+        subtitle.setVisible(!facts.isEmpty());
+        subtitle.setManaged(!facts.isEmpty());
         String h = d.state().hint().orElse("");
         hint.setText(h);
         hint.setVisible(!h.isEmpty());

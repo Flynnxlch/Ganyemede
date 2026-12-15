@@ -268,38 +268,13 @@ class DashboardTest {
             select(0);
             DeviceRow first = rows().get(0);
             first.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.DOWN, false, false, false, false));
-            assertEquals(B.serial(), ((Label) node("serial")).getText());
+            assertTrue(rows().get(1).getPseudoClassStates().stream().anyMatch(p -> p.getPseudoClassName().equals("selected")));
             ((TextField) node("search")).setText("serial_a");
             assertEquals(List.of(first), rows());
             ((TextField) node("search")).setText("nothing");
             assertTrue(((Label) node("noMatch")).isVisible());
             main.showDevices(List.of());
             assertTrue(((Parent) node("empty")).isVisible());
-            return null;
-        });
-    }
-
-    @Test
-    void sessionsPage_stopsAMirrorWhosePhoneIsGone() throws Exception {
-        fake.nextStart(new FakeProcess(""));
-        fx(() -> {
-            start(rows().get(0)).fire();
-            return null;
-        });
-        await("running", () -> root.lookup(".active-session") != null
-                && status(rows().get(0)).equals("Mirroring"));
-        fx(() -> {
-            ((Button) node("navSessions")).fire();
-            assertTrue(((Node) node("activeBox")).isVisible());
-            main.showDevices(List.of());
-            ((Button) root.lookup(".active-session .btn-danger-outline")).fire();
-            assertEquals("Stopping", ((Label) root.lookup(".active-session .status-label")).getText());
-            return null;
-        });
-        await("ended", () -> root.lookup(".active-session") == null);
-        assertFalse(launcher.isRunning(A.serial()));
-        fx(() -> {
-            assertEquals(1, ((Parent) node("past")).getChildrenUnmodifiable().size());
             return null;
         });
     }
