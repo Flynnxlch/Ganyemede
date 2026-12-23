@@ -181,3 +181,34 @@
 .app-canvas:compact .kpi-number {
     -fx-font-size: 18px;
 }
+
+/* Performance card */
+.perf-live {
+    -fx-spacing: 8;
+}
+
+.perf-metrics {
+    -fx-spacing: 8;
+}
+
+.app-canvas:compact .perf-live {
+    -fx-spacing: 4;
+}
+
+.app-canvas:compact .performance-card .segmented-control > .root-container > .labels > .toggle-label {
+    -fx-padding: 0 8 0 8;
+    -fx-font-size: 12px;
+}
+
+.app-canvas:compact .performance-card .hyperlink {
+    -fx-font-size: 12px;
+    -fx-padding: 0;
+}
+
+.app-canvas:compact .perf-number {
+    -fx-font-size: 24px;
+}
+
+.app-canvas:compact .suggestion {
+    -fx-padding: 8 12 8 12;
+}

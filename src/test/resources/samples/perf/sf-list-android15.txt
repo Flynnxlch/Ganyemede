@@ -1,0 +1,8 @@
+RequestedLayerState{ActivityRecord{91be0d4 u0 com.example.game/.Main t142}#160 parentId=158}
+RequestedLayerState{3fd21aa com.example.game/com.example.game.Main#161 parentId=160}
+RequestedLayerState{com.example.game/com.example.game.Main#167 parentId=161}
+RequestedLayerState{Bounds for - com.example.game/com.example.game.Main@0#166 parentId=161}
+RequestedLayerState{SurfaceView[com.example.game/com.example.game.Main]#168 parentId=166}
+RequestedLayerState{SurfaceView[com.example.game/com.example.game.Main](BLAST)#169 parentId=168}
+RequestedLayerState{Background for SurfaceView[com.example.game/com.example.game.Main]#170 parentId=168}
+RequestedLayerState{StatusBar#88 parentId=80}

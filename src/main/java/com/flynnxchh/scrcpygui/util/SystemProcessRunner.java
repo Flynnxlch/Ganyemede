@@ -2,6 +2,7 @@ package com.flynnxchh.scrcpygui.util;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -72,28 +73,50 @@ public final class SystemProcessRunner implements ProcessRunner {
 
     @Override
     public RunningProcess start(List<String> command, Path workingDir, Map<String, String> env) throws IOException {
-        LOG.log(System.Logger.Level.INFO, "Start: " + command + " in " + workingDir);
-        ProcessBuilder pb = new ProcessBuilder(command).directory(workingDir.toFile()).redirectErrorStream(true);
-        pb.environment().putAll(env);
-        Process p = pb.start();
+        Process p = launch(command, workingDir, env);
         try {
             p.getOutputStream().close();
         } catch (IOException ignored) {
             // already exited; nothing to close
         }
-        p.onExit().thenAccept(done -> LOG.log(System.Logger.Level.INFO,
-                "Exit " + done.exitValue() + ": " + command.get(0) + " (pid " + done.pid() + ")"));
-        return new RunningProcess() {
-            public InputStream output() { return p.getInputStream(); }
-            public CompletableFuture<Integer> onExit() { return p.onExit().thenApply(Process::exitValue); }
-            public boolean isAlive() { return p.isAlive(); }
-            public void destroy() {
+        return new Started(p) {
+            @Override public void destroy() {
                 if (!closeWindows(p)) {
                     p.destroy();
                 }
             }
-            public void destroyForcibly() { p.destroyForcibly(); }
         };
+    }
+
+    @Override
+    public InteractiveProcess startInteractive(List<String> command, Path workingDir, Map<String, String> env)
+            throws IOException {
+        return new Started(launch(command, workingDir, env));
+    }
+
+    private static Process launch(List<String> command, Path workingDir, Map<String, String> env) throws IOException {
+        LOG.log(System.Logger.Level.INFO, "Start: " + command + " in " + workingDir);
+        ProcessBuilder pb = new ProcessBuilder(command).directory(workingDir.toFile()).redirectErrorStream(true);
+        pb.environment().putAll(env);
+        Process p = pb.start();
+        p.onExit().thenAccept(done -> LOG.log(System.Logger.Level.INFO,
+                "Exit " + done.exitValue() + ": " + command.get(0) + " (pid " + done.pid() + ")"));
+        return p;
+    }
+
+    private static class Started implements InteractiveProcess {
+        private final Process p;
+
+        Started(Process p) {
+            this.p = p;
+        }
+
+        @Override public InputStream output() { return p.getInputStream(); }
+        @Override public OutputStream input() { return p.getOutputStream(); }
+        @Override public CompletableFuture<Integer> onExit() { return p.onExit().thenApply(Process::exitValue); }
+        @Override public boolean isAlive() { return p.isAlive(); }
+        @Override public void destroy() { p.destroy(); }
+        @Override public void destroyForcibly() { p.destroyForcibly(); }
     }
 
     /**

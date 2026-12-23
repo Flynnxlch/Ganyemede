@@ -14,6 +14,7 @@ import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import javafx.event.EventTarget;
 import javafx.fxml.FXML;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -23,6 +24,7 @@ import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.VBox;
 import org.kordamp.ikonli.javafx.FontIcon;
 
@@ -51,6 +53,7 @@ public class DevicePanelController {
     private DeviceRow.Actions actions;
     private Function<Device, DeviceStatus> status;
     private Predicate<Device> canStart;
+    private Runnable onOpen;
     private Filter.State stateFilter = Filter.State.ALL;
     private String query = "";
 
@@ -77,8 +80,13 @@ public class DevicePanelController {
         rowBox.addEventHandler(KeyEvent.KEY_PRESSED, this::onKey);
     }
 
-    /** @param canStart whether Start would work for a device right now */
-    void init(DeviceRow.Actions actions, Function<Device, DeviceStatus> status, Predicate<Device> canStart) {
+    /**
+     * @param canStart whether Start would work for a device right now
+     * @param onOpen   a row was double-clicked; it is already selected
+     */
+    void init(DeviceRow.Actions actions, Function<Device, DeviceStatus> status, Predicate<Device> canStart,
+              Runnable onOpen) {
+        this.onOpen = onOpen;
         this.actions = actions;
         this.status = status;
         this.canStart = canStart;
@@ -162,7 +170,22 @@ public class DevicePanelController {
             row.requestFocus();
             select(row.device());
         });
+        row.setOnMouseClicked(e -> {
+            if (e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 2 && !onButton(e.getTarget())) {
+                onOpen.run();
+            }
+        });
         return row;
+    }
+
+    /** Clicking Start and then Stop quickly isn't a double click on the row. */
+    private static boolean onButton(EventTarget target) {
+        for (Node n = target instanceof Node t ? t : null; n != null && !(n instanceof DeviceRow); n = n.getParent()) {
+            if (n instanceof Button) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Up and Down move through the rows, Enter and Space select the focused one. */

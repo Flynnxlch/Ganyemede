@@ -130,6 +130,7 @@ public class SettingsPanelController {
     @FXML private Button saveFolders;
     @FXML private ToggleSwitch darkTheme;
     @FXML private ToggleSwitch reducedMotion;
+    @FXML private ToggleSwitch perfMonitor;
     @FXML private VBox inputBox;
     @FXML private Label inputHint;
     @FXML private ComboBox<KeyboardMode> keyboard;
@@ -317,12 +318,13 @@ public class SettingsPanelController {
 
     /** The App card: not per device, applied at once. */
     void setAppActions(Runnable onToolPaths, Runnable onSaveFolders, Consumer<Boolean> onDarkTheme,
-                       Consumer<Boolean> onReducedMotion) {
+                       Consumer<Boolean> onReducedMotion, Consumer<Boolean> onPerfMonitor) {
         toolPaths.setOnAction(e -> onToolPaths.run());
         saveFolders.setOnAction(e -> onSaveFolders.run());
         darkTheme.selectedProperty().addListener((o, a, on) -> onDarkTheme.accept(on));
 
         reducedMotion.selectedProperty().addListener((o, a, on) -> onReducedMotion.accept(on));
+        perfMonitor.selectedProperty().addListener((o, a, on) -> onPerfMonitor.accept(on));
     }
 
     void setOnCopyCommand(Runnable r) {
@@ -343,9 +345,10 @@ public class SettingsPanelController {
         return preview.replaceFirst("^(?:\"[^\"]*[\\\\/]([^\"]+)\"|\\S*[\\\\/](\\S+))", "$1$2");
     }
 
-    void showAppSettings(boolean dark, boolean reduced) {
+    void showAppSettings(boolean dark, boolean reduced, boolean monitor) {
         darkTheme.setSelected(dark);
         reducedMotion.setSelected(reduced);
+        perfMonitor.setSelected(monitor);
     }
 
     void setOnApply(Runnable r) {

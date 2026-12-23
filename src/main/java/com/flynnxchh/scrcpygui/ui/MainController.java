@@ -14,7 +14,11 @@ import com.flynnxchh.scrcpygui.scrcpy.ScrcpyLauncher;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyLauncher.HistoryEntry;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpySession;
+import com.flynnxchh.scrcpygui.perf.PerfAdvisor;
+import com.flynnxchh.scrcpygui.perf.PerfSnapshot;
+import com.flynnxchh.scrcpygui.perf.PerformanceMonitor;
 import com.flynnxchh.scrcpygui.settings.AppConfig;
+import com.flynnxchh.scrcpygui.settings.Preset;
 import com.flynnxchh.scrcpygui.settings.SettingsStore;
 import com.flynnxchh.scrcpygui.settings.Theme;
 import com.flynnxchh.scrcpygui.ui.DeviceStatus.Pending;
@@ -33,8 +37,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -90,6 +96,7 @@ public class MainController {
     @FXML private Button themeButton;
     @FXML private FontIcon themeIcon;
     @FXML private Node devicesPage;
+    @FXML private Node details;
     @FXML private Node library;
     @FXML private Node settings;
     @FXML private LogPanel logPanel;
@@ -99,7 +106,8 @@ public class MainController {
     @FXML private SessionPanelController selectedController;
     @FXML private QuickActionsController quickController;
     @FXML private StreamCardController streamController;
-    @FXML private RecentSessionsController recentController;
+    @FXML private PerformanceCardController performanceController;
+    @FXML private DeviceDetailsController detailsController;
     @FXML private LibraryController libraryController;
     @FXML private SettingsPanelController settingsController;
 
@@ -134,7 +142,15 @@ public class MainController {
     /** Edits not applied yet, per serial, so switching to another phone and back doesn't lose them. */
     private final Map<String, SettingsStore.Saved> unapplied = new HashMap<>();
     private boolean syncing; // re-entrancy guard for syncSettings()
+    /** One per mirroring device, by serial; also read by the shutdown thread. */
+    private final Map<String, Watched> watched = new ConcurrentHashMap<>();
+    /** The newest values per serial; kept after mirroring ends, for the battery level. */
+    private final Map<String, PerfSnapshot> snapshots = new HashMap<>();
+    private volatile boolean closing; // no new monitors once the app is going down
     private final Set<String> fetching = ConcurrentHashMap.newKeySet(); // capability queries in flight
+
+    private record Watched(PerformanceMonitor monitor, PerfAdvisor advisor) {
+    }
 
     /** Called by FXMLLoader once the @FXML fields are injected. */
     @FXML
@@ -162,14 +178,16 @@ public class MainController {
         search.textProperty().addListener((o, a, text) -> devicesController.setQuery(text));
 
         devicesController.init(new DeviceRow.Actions(selecting(this::startOrStop), selecting(d -> navSettings.fire()),
-                this::moreActions), this::statusOf, this::canStart);
+                this::moreActions), this::statusOf, this::canStart, this::openDetails);
         devicesController.selected().addListener((o, old, now) -> refresh());
         selectedController.init(onSelected(this::startOrStop));
         quickController.init(key -> onSelected(d -> sendKey(d, key)).run(), onSelected(this::takeScreenshot),
                 armed -> onSelected(d -> arm(d, armed)).run(), settingsController);
         settingsController.setOnCopyCommand(onSelected(this::copyCommand));
         streamController.init(settingsController, navSettings::fire);
-        recentController.init(navLogs::fire);
+        performanceController.init(this::openDetails, navLogs::fire, this::applySuggestion, this::dismissSuggestion);
+        detailsController.init(navDevices::fire, onSelected(d -> copy(d.serial(), "Serial copied")),
+                this::applySuggestion, this::dismissSuggestion);
         settingsController.setOnApply(onSelected(d -> {
             if (saveSettings()) {
                 restartIfRunning(d);
@@ -193,7 +211,7 @@ public class MainController {
                     if (dark != (config.theme() == Theme.DARK)) {
                         themeButton.fire();
                     }
-                }, this::reduceMotion);
+                }, this::reduceMotion, this::monitorPerformance);
         navAbout.setOnAction(e -> dialogs.showAbout());
         adbChip.setOnAction(e -> dialogs.showToolPaths());
         themeButton.setOnAction(e -> {
@@ -278,6 +296,19 @@ public class MainController {
         });
     }
 
+    private void monitorPerformance(boolean on) {
+        if (on == config.perfMonitorEnabled()) {
+            return;
+        }
+        config.perfMonitorEnabled(on);
+        try {
+            config.save();
+        } catch (UncheckedIOException e) {
+            logPanel.warn("The performance monitor setting could not be saved: " + e.getMessage());
+        }
+        refresh();
+    }
+
     private void reduceMotion(boolean on) {
         if (on == config.reducedMotion()) {
             return;
@@ -297,6 +328,11 @@ public class MainController {
     }
 
     private void onShortcut(KeyEvent e) {
+        if (e.getCode() == KeyCode.ESCAPE && details.isVisible()) {
+            e.consume();
+            navDevices.fire();
+            return;
+        }
         shortcuts.forEach((keys, action) -> {
             if (!keys.match(e) || typing(root.getScene().getFocusOwner())
                     && e.getCode() != KeyCode.F5 && e.getCode() != KeyCode.L) {
@@ -315,7 +351,7 @@ public class MainController {
     }
 
     private void showPage(Button nav, Node page) {
-        for (Node p : List.of(devicesPage, library, settings, logPanel)) {
+        for (Node p : List.of(devicesPage, details, library, settings, logPanel)) {
             p.setVisible(p == page);
         }
         for (Button b : List.of(navDevices, navLibrary, navLogs, navSettings)) {
@@ -341,7 +377,8 @@ public class MainController {
 
     private void showThemeIcon() {
         themeIcon.setIconLiteral(config.theme() == Theme.DARK ? "fth-sun" : "fth-moon");
-        settingsController.showAppSettings(config.theme() == Theme.DARK, config.reducedMotion());
+        settingsController.showAppSettings(config.theme() == Theme.DARK, config.reducedMotion(),
+                config.perfMonitorEnabled());
     }
 
     /** Runs {@code action} with the selected device, if there is one. */
@@ -406,8 +443,147 @@ public class MainController {
             quickController.update(canAdb(d), shooting, armed, !busy(d));
             quickController.setBehaviourLock(s.waiting(), busy(d) && armed);
             settingsController.showCommand(command(d));
+            detailsController.showDevice(d, s);
         }
+        if (d == null && details.isVisible()) {
+            navDevices.fire(); // the phone whose details were open is gone
+        }
+        syncMonitors();
+        showPerformance();
         showTimes();
+    }
+
+    /** The details page of the selected device, reached from the dashboard. */
+    private void openDetails() {
+        if (devicesController.selected().get() != null) {
+            showPage(navDevices, details);
+            detailsController.opened();
+        }
+    }
+
+    /** Exactly the listed devices that are mirroring have a monitor; a restarting mirror keeps the one it has. */
+    private void syncMonitors() {
+        Map<String, ScrcpySession.State> mirroring = new HashMap<>();
+        if (adb != null && config != null && config.perfMonitorEnabled() && !closing) {
+            devicesController.liveDevices().stream().filter(d -> d.state() == DeviceState.DEVICE)
+                    .forEach(d -> mirroring.put(d.serial(), status(d.serial()).state()));
+            mirroring.values().removeIf(state -> !state.active());
+        }
+        watched.keySet().stream().filter(serial -> !mirroring.containsKey(serial)).toList().forEach(serial -> {
+            PerformanceMonitor m = watched.remove(serial).monitor();
+            Thread.ofVirtual().start(m::close);
+        });
+        mirroring.forEach((serial, state) -> {
+            if (state == ScrcpySession.State.RUNNING && !watched.containsKey(serial)) {
+                snapshots.remove(serial);
+                startMonitor(serial);
+            }
+        });
+    }
+
+    private void startMonitor(String serial) {
+        AdbService a = adb;
+        ScrcpyLauncher l = launcher;
+        AtomicReference<PerformanceMonitor> self = new AtomicReference<>();
+        PerformanceMonitor m = new PerformanceMonitor(() -> a.openShell(serial), () -> l.mirrorFps(serial),
+                s -> Platform.runLater(() -> {
+                    Watched w = watched.get(serial);
+                    if (w == null || w.monitor() != self.get()) {
+                        return; // sent just before the monitor was closed
+                    }
+                    snapshots.put(serial, s);
+                    Device d = devicesController.selected().get();
+                    if (d != null && d.serial().equals(serial)) {
+                        showPerformance();
+                    }
+                }), message -> logPanel.info("[" + serial + "] " + message));
+        self.set(m);
+        watched.put(serial, new Watched(m, new PerfAdvisor()));
+        m.start();
+    }
+
+    /** The performance card and the details page, for the selected device. */
+    private void showPerformance() {
+        Device d = devicesController.selected().get();
+        PerfSnapshot s = d == null ? null : snapshots.get(d.serial());
+        if (d == null || !watched.containsKey(d.serial()) || s == null) {
+            String message = config != null && !config.perfMonitorEnabled()
+                    ? "The performance monitor is off (Settings → App)"
+                    : d != null && watched.containsKey(d.serial()) ? "Measuring…"
+                    : "Start mirroring to see performance";
+            performanceController.showIdle(d, message, s);
+            detailsController.showIdle(message, s);
+            return;
+        }
+        SuggestionBox.Shown suggestion = suggestion(d).map(x -> new SuggestionBox.Shown(x,
+                !x.applyTo(applied.options()).equals(applied.options()),
+                launcher.recording(d.serial()).isPresent())).orElse(null);
+        performanceController.show(d, s, suggestion);
+        if (details.isVisible()) {
+            detailsController.showLive(d, s, suggestion);
+        }
+    }
+
+    /** What to suggest for the selected device right now. */
+    private Optional<PerfAdvisor.Suggestion> suggestion(Device d) {
+        Watched w = watched.get(d.serial());
+        PerfSnapshot s = snapshots.get(d.serial());
+        return w == null || s == null ? Optional.empty()
+                : w.advisor().advise(s, applied.options(), d.wifi(), System.nanoTime() / 1_000_000);
+    }
+
+    /** Saves and applies only what the suggestion changes; other edits keep waiting for Apply. */
+    private void applySuggestion() {
+        Device d = devicesController.selected().get();
+        PerfAdvisor.Suggestion x = d == null ? null : suggestion(d).orElse(null);
+        if (x == null || busyRecording(d) || statusOf(d).waiting()) {
+            return;
+        }
+        ScrcpyOptions before = applied.options();
+        ScrcpyOptions after = x.applyTo(before);
+        boolean waiting = hasUnappliedChanges();
+        Preset preset = x == PerfAdvisor.Suggestion.BATTERY ? Preset.LOW_BANDWIDTH : Preset.CUSTOM;
+        ScrcpyOptions edited = settingsController.optionsProperty().get();
+        ScrcpyOptions panel = edited.toBuilder()
+                .maxSize(after.maxSize() == before.maxSize() ? edited.maxSize() : after.maxSize())
+                .maxFps(after.maxFps() == before.maxFps() ? edited.maxFps() : after.maxFps())
+                .videoBitRateM(after.videoBitRateM() == before.videoBitRateM() ? edited.videoBitRateM()
+                        : after.videoBitRateM())
+                .turnScreenOff(after.turnScreenOff()).build();
+        if (!save(new SettingsStore.Saved(after, preset))) {
+            toasts.show("The suggestion could not be saved", "Open logs", navLogs::fire);
+            return;
+        }
+        settingsController.load(panel, waiting ? Preset.CUSTOM : preset);
+        watched.get(d.serial()).advisor().restart();
+        restartIfRunning(d);
+    }
+
+    private void dismissSuggestion() {
+        Device d = devicesController.selected().get();
+        if (d != null) {
+            suggestion(d).ifPresent(watched.get(d.serial()).advisor()::dismiss);
+            showPerformance();
+        }
+    }
+
+    private boolean busyRecording(Device d) {
+        return launcher == null || launcher.recording(d.serial()).isPresent();
+    }
+
+    /** Ends every monitor and its adb shells for good. Blocking; called once, when the app closes. */
+    public void closeMonitors() {
+        closing = true;
+        List<Thread> closers = watched.values().stream()
+                .map(w -> Thread.ofVirtual().start(w.monitor()::close)).toList();
+        for (Thread t : closers) {
+            try {
+                t.join();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
     }
 
     private String command(Device d) {
@@ -418,7 +594,7 @@ public class MainController {
     /** Recent sessions and the recording time; the clock only ticks while there is something to count. */
     private void showTimes() {
         List<HistoryEntry> history = launcher == null ? List.of() : launcher.history();
-        recentController.show(history);
+        performanceController.showHistory(history);
         Device d = devicesController.selected().get();
         selectedController.showRecording(d == null || launcher == null ? null : launcher.recording(d.serial())
                 .map(r -> SessionPanelController.elapsed(Duration.between(r.since(), Instant.now()))).orElse(null));
@@ -436,7 +612,7 @@ public class MainController {
 
     /** {@code wanted}, minus what the device can't do (§10: Android version, USB-only input), plus the record file if armed. */
     private ScrcpyOptions options(Device d, ScrcpyOptions wanted) {
-        ScrcpyOptions o = DeviceCapabilities.gate(wanted, d);
+        ScrcpyOptions o = DeviceCapabilities.gate(wanted, d).toBuilder().printFps(config.perfMonitorEnabled()).build();
         if (!recordArmed.contains(d.serial())) {
             return o;
         }

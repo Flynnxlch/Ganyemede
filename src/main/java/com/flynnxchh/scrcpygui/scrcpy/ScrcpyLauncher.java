@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.function.BiConsumer;
@@ -163,6 +164,12 @@ public final class ScrcpyLauncher {
     public Optional<ScrcpySession.Recording> recording(String serial) {
         ScrcpySession s = sessions.get(serial);
         return s == null ? Optional.empty() : s.recording();
+    }
+
+    /** The mirror's displayed frame rate, if scrcpy is printing it. */
+    public OptionalInt mirrorFps(String serial) {
+        ScrcpySession s = sessions.get(serial);
+        return s == null ? OptionalInt.empty() : s.mirrorFps();
     }
 
     public boolean isRunning(String serial) {

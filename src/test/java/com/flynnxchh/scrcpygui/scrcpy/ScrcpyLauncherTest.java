@@ -95,6 +95,27 @@ class ScrcpyLauncherTest {
     }
 
     @Test
+    void fpsLines_giveMirrorFps_andStayOutOfLogAndTail() throws Exception {
+        FakeProcess p = new FakeProcess("INFO: FPS counter started\nINFO: 58 fps\nINFO: 57 fps (+3 frames skipped)\n"
+                + "ERROR: lost at 57 fps\n");
+        fake.nextStart(p);
+        assertTrue(launcher.mirrorFps("SERIAL_A").isEmpty());
+        launcher.start(A, ScrcpyOptions.defaults());
+        await("SERIAL_A", State.RUNNING);
+        long end = System.nanoTime() + Duration.ofSeconds(3).toNanos();
+        while (log.lines.stream().noneMatch(l -> l.contains("lost at")) && System.nanoTime() < end) {
+            Thread.sleep(5);
+        }
+        assertEquals(57, launcher.mirrorFps("SERIAL_A").orElseThrow());
+        p.exit(1);
+        await("SERIAL_A", State.ERROR);
+
+        assertTrue(launcher.mirrorFps("SERIAL_A").isEmpty());
+        assertEquals(List.of("ERROR: lost at 57 fps"), launcher.status("SERIAL_A").tail());
+        assertTrue(log.lines.stream().noneMatch(l -> l.contains("FPS counter") || l.contains("58 fps")), log.lines::toString);
+    }
+
+    @Test
     void naturalExit0_isStopped_withoutError() throws Exception {
         FakeProcess p = new FakeProcess("");
         fake.nextStart(p);
@@ -230,6 +251,8 @@ class ScrcpyLauncherTest {
         FakeProcess p = new FakeProcess("");
         AtomicReference<ScrcpyLauncher> self = new AtomicReference<>();
         ProcessRunner slowStart = new ProcessRunner() {
+            public com.flynnxchh.scrcpygui.util.InteractiveProcess startInteractive(List<String> c, Path d,
+                    Map<String, String> e) throws IOException { return fake.startInteractive(c, d, e); }
             public ProcessResult run(List<String> c, Path d, Map<String, String> e, Duration t) {
                 throw new UnsupportedOperationException();
             }

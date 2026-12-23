@@ -248,6 +248,9 @@
             <Label text="App" styleClass="card-title"/>
             <ToggleSwitch fx:id="darkTheme" text="Dark theme"/>
             <ToggleSwitch fx:id="reducedMotion" text="Reduced motion"/>
+            <ToggleSwitch fx:id="perfMonitor" text="Performance monitor"/>
+            <Label text="Reads frame rate, CPU, memory, network and battery while mirroring. The mirror's own frame rate follows from the next start."
+                   wrapText="true" styleClass="field-hint"/>
             <Button fx:id="toolPaths" text="Tool paths…" maxWidth="Infinity" styleClass="btn-outline"/>
             <Button fx:id="saveFolders" text="Save folders…" maxWidth="Infinity" styleClass="btn-outline"/>
             <VBox styleClass="field">

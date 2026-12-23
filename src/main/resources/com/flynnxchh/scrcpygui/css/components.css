@@ -796,3 +796,65 @@
 .hyperlink:focus-visible {
     -fx-border-radius: 8;
 }
+
+/* Performance card and details page (§4.4, §6.13) */
+.status:muted .status-label { -fx-text-fill: -color-fg-muted; }
+.status:muted .status-wash { -fx-background-color: -color-neutral-subtle; }
+
+.perf-number {
+    -fx-font-family: "Inter Tabular Medium";
+    -fx-font-size: 32px;
+}
+
+.perf-metric {
+    -fx-alignment: center-left;
+    -fx-spacing: 6;
+    -fx-font-size: 13px;
+}
+
+.perf-metric .ikonli-font-icon {
+    -fx-icon-color: -color-fg-muted;
+    -fx-icon-size: 14;
+}
+
+/* Colors for the Canvas; the labels themselves are never visible. */
+.chart-line { -fx-text-fill: -color-accent-fg; }
+.chart-target { -fx-text-fill: -color-fg-muted; }
+
+.memory-bar {
+    -fx-hgap: 2;
+    -fx-min-height: 20;
+    -fx-max-height: 20;
+}
+
+.memory-app { -fx-background-color: -color-accent-emphasis; }
+.memory-other { -fx-background-color: -app-info; }
+.memory-free { -fx-background-color: -color-neutral-muted; }
+
+.legend {
+    -fx-min-width: 10;
+    -fx-min-height: 10;
+    -fx-background-radius: 3;
+}
+
+.suggestion {
+    -fx-spacing: 6;
+    -fx-font-size: 13px;
+}
+
+.suggestion .row-subtitle {
+    -fx-font-size: 12px;
+}
+
+.suggestion .btn-outline {
+    -fx-min-height: 32;
+    -fx-pref-height: 32;
+    -fx-padding: 0 12 0 12;
+    -fx-font-size: 13px;
+}
+
+/* A long pair of segments next to a link. */
+.performance-card .segmented-control > .root-container > .labels > .toggle-label {
+    -fx-padding: 0 10 0 10;
+    -fx-font-size: 13px;
+}

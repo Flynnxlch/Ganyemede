@@ -1,0 +1,6 @@
+RequestedLayerState{Window:5ce466f type=1 com.android.settings/com.android.settings.Settings$SystemManagementActivity 12-23 13:44:47.369#305103 parentId=305098}
+RequestedLayerState{ca3fc02 ActivityRecordInputSink com.android.settings/.Settings$DevelopmentSettingsActivity 12-23 13:44:49.156#305110 parentId=305108 z=-2147483648}
+RequestedLayerState{ActivityRecord{234618344 u0 com.android.settings/.Settings$SystemManagementActivity t10780 d0} 12-23 13:44:21.935#305017 z=1}
+RequestedLayerState{ActivityRecord{100378448 u0 com.android.settings/.Settings$DevelopmentSettingsActivity t10780 d0} 12-23 13:44:49.114#305108 parentId=304988 z=2}
+RequestedLayerState{com.android.settings/com.android.settings.Settings$DevelopmentSettingsActivity 12-23 13:44:49.595#305114 parentId=305113}
+RequestedLayerState{Window:bb62ccd type=1 com.android.settings/com.android.settings.Settings$DevelopmentSettingsActivity 12-23 13:44:49.579#305113 parentId=305108}

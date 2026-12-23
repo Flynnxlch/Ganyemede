@@ -1,0 +1,2 @@
+Active default network: 771
+  NetworkAgentInfo{network{771}  handle{3314825482253}  ni{MOBILE[LTE] CONNECTED extra: internet}

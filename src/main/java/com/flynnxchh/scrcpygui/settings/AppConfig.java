@@ -29,6 +29,7 @@ public final class AppConfig {
     private Optional<Path> screenshotDir = Optional.empty();
     private Theme theme = Theme.DARK;
     private boolean reducedMotion;
+    private boolean perfMonitorEnabled = true;
     private boolean wifiAutoReconnect;
     // host:port → the phone's serial ("" = not known yet), oldest first
     private final LinkedHashMap<String, String> wifiAddresses = new LinkedHashMap<>();
@@ -71,6 +72,7 @@ public final class AppConfig {
             screenshotDir = path(p, "screenshotDir");
             theme = Theme.valueOf(p.getProperty("theme", Theme.DARK.name()));
             reducedMotion = Boolean.parseBoolean(p.getProperty("reducedMotion"));
+            perfMonitorEnabled = Boolean.parseBoolean(p.getProperty("perfMonitor", "true"));
             wifiAutoReconnect = Boolean.parseBoolean(p.getProperty("wifi.autoReconnect"));
             wifiAddresses.clear();
             Arrays.stream(p.getProperty("wifi.addresses", "").split(","))
@@ -84,6 +86,7 @@ public final class AppConfig {
             scrcpyDir = adbOverride = recordDir = screenshotDir = Optional.empty();
             theme = Theme.DARK;
             reducedMotion = false;
+            perfMonitorEnabled = true;
             wifiAutoReconnect = false;
             wifiAddresses.clear();
         }
@@ -99,6 +102,7 @@ public final class AppConfig {
         screenshotDir.ifPresent(v -> p.setProperty("screenshotDir", v.toString()));
         p.setProperty("theme", theme.name());
         p.setProperty("reducedMotion", Boolean.toString(reducedMotion));
+        p.setProperty("perfMonitor", Boolean.toString(perfMonitorEnabled));
         p.setProperty("wifi.autoReconnect", Boolean.toString(wifiAutoReconnect));
         if (!wifiAddresses.isEmpty()) {
             p.setProperty("wifi.addresses", String.join(",", wifiAddresses.entrySet().stream()
@@ -156,6 +160,9 @@ public final class AppConfig {
     /** Turns every animation off (opt-in). */
     public boolean reducedMotion() { return reducedMotion; }
     public void reducedMotion(boolean v) { reducedMotion = v; }
+    /** Read frame rate, CPU, memory, network and battery while mirroring. */
+    public boolean perfMonitorEnabled() { return perfMonitorEnabled; }
+    public void perfMonitorEnabled(boolean v) { perfMonitorEnabled = v; }
     /** Reconnect the saved Wi-Fi addresses at startup (opt-in). */
     public boolean wifiAutoReconnect() { return wifiAutoReconnect; }
     public void wifiAutoReconnect(boolean v) { wifiAutoReconnect = v; }

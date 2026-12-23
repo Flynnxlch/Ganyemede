@@ -1,0 +1,24 @@
+@up
+1340571.14 5786770.89
+@cpu
+cpu  148811779 9539085 136457415 578677050 1583080 34325122 6479170 0 0 0
+@app
+4960 (ndroid.settings) S 1355 1355 0 0 -1 4194624 419527 0 474497 0 8804 12466 0 0 10 -10 74 0 66217833 18679762944 41879 18446744073709551615 1 1 0 0 0 0 4612 
+@net
+Inter-|   Receive                                                |  Transmit
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed
+    lo: 646841878  429593    0    0    0     0          0         0 646841878  429593    0    0    0     0       0          0
+dummy0:       0       0    0    0    0     0          0         0 19924002  114064    0    0    0     0       0          0
+@mem
+MemTotal:        7679528 kB
+MemFree:          112844 kB
+MemAvailable:    2834952 kB
+@battery
+  USB powered: true
+  board temp status: 0
+  low bat status: 0
+  status: 2
+  level: 71
+  scale: 100
+  temperature: 308
+  Capacity level: 3

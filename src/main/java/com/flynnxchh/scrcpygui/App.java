@@ -218,9 +218,15 @@ public class App extends Application {
             return;
         }
         stopWatcher(); // the adb server itself stays running (§8)
+        Thread monitors = Thread.ofVirtual().start(controller::closeMonitors);
         ScrcpyLauncher l = launcher;
         if (l != null) {
             l.stopAll(); // blocking on purpose: no scrcpy window may outlive the app
+        }
+        try {
+            monitors.join(5000); // nor any adb shell
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 

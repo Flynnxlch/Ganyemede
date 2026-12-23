@@ -108,13 +108,16 @@ public final class ScrcpyCommandBuilder {
             a.add("--window-height=" + o.windowHeight());
         }
 
+        boolean noWindow = o.recordFile().isPresent() && o.recordWithoutWindow();
+        flag(a, o.printFps() && !noWindow, "--print-fps"); // scrcpy warns that it has no effect without a window
+
         o.recordFile().ifPresent(file -> {
             a.add("--record=" + file);
             String ext = "." + o.recordFormat().flag();
             if (!file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(ext)) {
                 a.add("--record-format=" + o.recordFormat().flag());
             }
-            if (o.recordWithoutWindow()) {
+            if (noWindow) {
                 // --no-window alone still plays the audio on the PC (§10).
                 a.add("--no-window");
                 a.add("--no-playback");

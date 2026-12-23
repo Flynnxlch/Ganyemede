@@ -28,6 +28,7 @@ class AppConfigTest {
         assertEquals(Optional.empty(), c.adbOverride());
         assertEquals(Theme.DARK, c.theme());
         assertFalse(c.reducedMotion());
+        assertTrue(c.perfMonitorEnabled());
     }
 
     @Test
@@ -40,6 +41,7 @@ class AppConfigTest {
         c.screenshotDir(Path.of("D:/Pictures/scrcpy shots"));
         c.theme(Theme.LIGHT); // a saved choice wins over the dark default
         c.reducedMotion(true);
+        c.perfMonitorEnabled(false);
         c.save();
 
         AppConfig loaded = new AppConfig(base).load();
@@ -50,6 +52,7 @@ class AppConfigTest {
         assertEquals(c.screenshotDir(), loaded.screenshotDir());
         assertEquals(Theme.LIGHT, loaded.theme());
         assertTrue(loaded.reducedMotion());
+        assertFalse(loaded.perfMonitorEnabled());
     }
 
     @Test

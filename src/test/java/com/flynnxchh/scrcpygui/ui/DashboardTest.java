@@ -21,6 +21,7 @@ import com.flynnxchh.scrcpygui.settings.SettingsStore;
 import com.flynnxchh.scrcpygui.settings.Theme;
 import com.flynnxchh.scrcpygui.util.FakeProcess;
 import com.flynnxchh.scrcpygui.util.FakeProcessRunner;
+import com.flynnxchh.scrcpygui.util.FakeShell;
 import com.flynnxchh.scrcpygui.util.NetworkInfoService;
 import com.flynnxchh.scrcpygui.util.Os;
 import com.flynnxchh.scrcpygui.util.ToolPaths;
@@ -32,6 +33,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import javafx.application.Platform;
 import javafx.event.Event;
@@ -43,11 +45,14 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -122,6 +127,7 @@ class DashboardTest {
 
     @AfterEach
     void stop() throws Exception {
+        main.closeMonitors();
         launcher.stopAll();
         fx(() -> {
             main.stopTimers();
@@ -142,7 +148,7 @@ class DashboardTest {
     }
 
     @SuppressWarnings("unchecked")
-    private <T> T node(String id) {
+    private <T extends Node> T node(String id) {
         T n = (T) root.lookup("#" + id);
         assertNotNull(n, id);
         return n;
@@ -370,6 +376,120 @@ class DashboardTest {
             assertTrue(Motion.reduced());
             assertTrue(new AppConfig(dir).load().reducedMotion());
             Motion.setReduced(false);
+            return null;
+        });
+    }
+
+    /** A phone that only reports its battery; everything else is blocked. */
+    private static FakeShell shell(boolean charging, int level) {
+        return new FakeShell(c -> !c.equals("dumpsys battery") ? "Permission denied\n"
+                : "  USB powered: " + charging + "\n  level: " + level + "\n");
+    }
+
+    private static void doubleClick(Node target) {
+        target.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, MouseButton.PRIMARY, 2, false, false,
+                false, false, true, false, false, true, false, true, null));
+    }
+
+    @Test
+    void monitor_followsTheMirror_andTheSetting() throws Exception {
+        List<FakeShell> shells = new CopyOnWriteArrayList<>();
+        fake.shells = c -> {
+            assertEquals(List.of("-s", A.serial(), "shell"), c.subList(1, c.size()));
+            FakeShell s = shell(true, 84);
+            shells.add(s);
+            return s;
+        };
+        fake.nextStart(new FakeProcess("INFO: 58 fps\n"));
+        fx(() -> {
+            select(0);
+            assertTrue(((TextField) node("command")).getText().contains("--print-fps"));
+            assertEquals("Start mirroring to see performance", ((Label) node("perfIdleText")).getText());
+            start(rows().get(0)).fire();
+            return null;
+        });
+        await("battery", () -> ((Label) node("perfBattery")).getText().equals("84%"));
+        fx(() -> {
+            assertTrue(((Node) node("perfLive")).isVisible());
+            assertEquals("—", ((Label) node("perfCpu")).getText(), "blocked, never 0");
+            select(1);
+            assertTrue(((Node) node("perfIdle")).isVisible(), "the other phone isn't mirroring");
+            select(0);
+            assertTrue(((Node) node("perfLive")).isVisible());
+            ((ToggleSwitch) node("perfMonitor")).setSelected(false);
+            assertTrue(((Label) node("perfIdleText")).getText().contains("is off"));
+            assertFalse(new AppConfig(dir).load().perfMonitorEnabled());
+            assertFalse(((TextField) node("command")).getText().contains("--print-fps"));
+            return null;
+        });
+        await("shells closed", () -> shells.stream().noneMatch(FakeShell::isAlive));
+        assertTrue(launcher.isRunning(A.serial()), "mirroring goes on");
+        fx(() -> {
+            ((ToggleSwitch) node("perfMonitor")).setSelected(true);
+            return null;
+        });
+        await("monitoring again", () -> shells.stream().anyMatch(FakeShell::isAlive));
+        fx(() -> {
+            start(rows().get(0)).fire();
+            return null;
+        });
+        await("stopped with the mirror", () -> shells.stream().noneMatch(FakeShell::isAlive));
+    }
+
+    @Test
+    void suggestion_appliesOnlyItsOwnChanges() throws Exception {
+        fake.shells = c -> shell(false, 15);
+        fake.nextStart(new FakeProcess(""));
+        fake.nextStart(new FakeProcess(""));
+        fx(() -> {
+            select(0);
+            start(rows().get(0)).fire();
+            return null;
+        });
+        SuggestionBox box = fx(() -> node("perfSuggestion"));
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(20); // it must last 10 s first
+        while (!fx(box::isVisible) && System.nanoTime() < end) {
+            Thread.sleep(50);
+        }
+        fx(() -> {
+            assertTrue(box.isVisible());
+            ((ComboBox<KeyboardMode>) node("keyboard")).setValue(KeyboardMode.UHID);
+            box.applyButton().fire();
+            var saved = store.load(A.serial());
+            assertEquals(Preset.LOW_BANDWIDTH, saved.preset());
+            assertEquals(1024, saved.options().maxSize());
+            assertTrue(saved.options().turnScreenOff());
+            assertEquals(KeyboardMode.AUTOMATIC, saved.options().keyboard(), "still waiting for Apply");
+            assertEquals(KeyboardMode.UHID, ((ComboBox<KeyboardMode>) node("keyboard")).getValue());
+            assertFalse(((Button) node("apply")).isDisabled());
+            assertFalse(box.isVisible());
+            return null;
+        });
+        await("restarted", () -> fake.started.size() == 2);
+        assertTrue(fake.started.get(1).command().containsAll(List.of("--max-size=1024", "--turn-screen-off")));
+    }
+
+    @Test
+    void details_openOnDoubleClick_andCloseWithEscOrUnplug() throws Exception {
+        fx(() -> {
+            Node page = node("detailsBack").getParent().getParent();
+            select(0);
+            assertFalse(page.isVisible(), "one click only selects");
+            doubleClick(start(rows().get(0)));
+            assertFalse(page.isVisible(), "a button in the row");
+            doubleClick(rows().get(0));
+            assertTrue(page.isVisible());
+            assertEquals(A.serial(), ((FactGrid) node("overviewFacts")).value("Serial"));
+            ((Button) node("navFrames")).fire();
+            assertTrue(((Node) node("detailsIdle")).isVisible(), "not mirroring");
+            press(KeyCode.ESCAPE, false, false);
+            assertFalse(page.isVisible());
+            assertTrue(((Node) node("devicesPage")).isVisible());
+
+            ((Hyperlink) node("perfDetails")).fire();
+            assertTrue(((Node) node("overviewCard")).isVisible());
+            main.showDevices(List.of(B));
+            assertFalse(page.isVisible(), "its phone is gone");
             return null;
         });
     }

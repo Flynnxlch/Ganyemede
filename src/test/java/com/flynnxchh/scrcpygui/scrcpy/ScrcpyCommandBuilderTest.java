@@ -101,6 +101,13 @@ class ScrcpyCommandBuilderTest {
     }
 
     @Test
+    void printFps() {
+        assertEquals(List.of("--print-fps"), extra(b -> b.printFps(true)));
+        assertTrue(extra(b -> b.printFps(true).record(Path.of("a.mkv"), RecordFormat.MKV, true)).stream()
+                .noneMatch("--print-fps"::equals), "no window, no mirror fps");
+    }
+
+    @Test
     void videoCodecs() {
         assertEquals(List.of("--video-codec=h265"), extra(b -> b.videoCodec(VideoCodec.H265)));
         assertEquals(List.of("--video-codec=av1"), extra(b -> b.videoCodec(VideoCodec.AV1)));
@@ -287,7 +294,7 @@ class ScrcpyCommandBuilderTest {
                 .cameraFacing(CameraFacing.BACK).cameraSize("640x480").cameraFps(15)
                 .record(Path.of("x.mkv"), RecordFormat.MKV, true).keyboard(KeyboardMode.UHID).mouse(MouseMode.AOA)
                 .gamepad(GamepadMode.DISABLED).textInput(TextInputMode.RAW_KEY_EVENTS).clipboardAutosync(false)
-                .legacyPaste(true).build();
+                .legacyPaste(true).printFps(true).build();
         assertEquals(o, o.toBuilder().build());
     }
 

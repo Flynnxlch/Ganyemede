@@ -23,7 +23,7 @@ public final class StatusText extends StackPane {
 
     /** Each tone is a CSS pseudo-class, e.g. {@code .status:running}. */
     public enum Tone {
-        READY, RUNNING, BUSY, ERROR;
+        READY, RUNNING, BUSY, ERROR, MUTED;
 
         private final PseudoClass pseudoClass = PseudoClass.getPseudoClass(name().toLowerCase(Locale.ROOT));
     }

@@ -1,0 +1,14 @@
+SurfaceFlinger TimeStats:
+statsStart = 1766000000
+totalFrames = 900
+displayRefreshRate = 60 fps
+
+layerName = com.example.game/com.example.game.Main#167
+packageName = com.example.game
+totalFrames = 3
+droppedFrames = 0
+
+layerName = SurfaceView[com.example.game/com.example.game.Main](BLAST)#169
+packageName = com.example.game
+totalFrames = 598
+droppedFrames = 1

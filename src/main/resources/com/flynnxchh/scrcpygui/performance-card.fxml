@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import com.flynnxchh.scrcpygui.ui.FpsChart?>
+<?import com.flynnxchh.scrcpygui.ui.SegmentedControl?>
+<?import com.flynnxchh.scrcpygui.ui.SessionList?>
+<?import com.flynnxchh.scrcpygui.ui.StatusText?>
+<?import com.flynnxchh.scrcpygui.ui.SuggestionBox?>
+<?import javafx.scene.control.Hyperlink?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Pane?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<?import org.kordamp.ikonli.javafx.FontIcon?>
+
+<!-- Performance | History (DESIGN-GUI.md §4.4). History is this run of the app only. -->
+<VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" styleClass="card, performance-card"
+      fx:controller="com.flynnxchh.scrcpygui.ui.PerformanceCardController">
+    <HBox styleClass="card-header">
+        <SegmentedControl fx:id="perfTabs" labels="Performance, History"/>
+        <Pane HBox.hgrow="ALWAYS"/>
+        <Hyperlink fx:id="perfDetails" text="View details →" minWidth="-Infinity"/>
+        <Hyperlink fx:id="historyLogs" text="View all logs" contentDisplay="RIGHT">
+            <graphic><FontIcon iconLiteral="fth-external-link"/></graphic>
+        </Hyperlink>
+    </HBox>
+    <StackPane VBox.vgrow="ALWAYS" minHeight="0">
+        <VBox fx:id="perfLive" styleClass="perf-live">
+            <HBox spacing="6" alignment="BASELINE_LEFT">
+                <Label fx:id="perfFps" styleClass="perf-number"/>
+                <Label text="fps" styleClass="row-subtitle"/>
+                <Pane HBox.hgrow="ALWAYS"/>
+                <StatusText fx:id="perfStatus"/>
+            </HBox>
+            <FpsChart fx:id="perfChart" VBox.vgrow="ALWAYS"/>
+            <SuggestionBox fx:id="perfSuggestion"/>
+            <Label fx:id="perfMirror" styleClass="row-subtitle"/>
+            <HBox fx:id="perfMetrics" styleClass="perf-metrics">
+                <HBox styleClass="perf-metric" HBox.hgrow="ALWAYS"><FontIcon iconLiteral="fth-cpu"/><Label fx:id="perfCpu"/></HBox>
+                <HBox styleClass="perf-metric" HBox.hgrow="ALWAYS"><FontIcon iconLiteral="fth-layers"/><Label fx:id="perfMemory"/></HBox>
+                <HBox styleClass="perf-metric" HBox.hgrow="ALWAYS"><FontIcon iconLiteral="fth-activity"/><Label fx:id="perfNetwork"/></HBox>
+                <HBox styleClass="perf-metric"><FontIcon iconLiteral="fth-battery"/><Label fx:id="perfBattery"/></HBox>
+            </HBox>
+        </VBox>
+        <VBox fx:id="perfIdle" styleClass="hatched, empty-state">
+            <Label fx:id="perfIdleText" styleClass="row-subtitle" wrapText="true" textAlignment="CENTER"/>
+            <Label fx:id="perfIdleBattery" styleClass="row-subtitle"/>
+        </VBox>
+        <StackPane fx:id="history">
+            <ScrollPane fitToWidth="true" hbarPolicy="NEVER" styleClass="edge-to-edge, clear-scroll">
+                <SessionList fx:id="historyList" accessibleText="Recent sessions"/>
+            </ScrollPane>
+            <VBox fx:id="historyEmpty" styleClass="hatched, empty-state">
+                <Label text="No sessions yet" styleClass="row-subtitle"/>
+            </VBox>
+        </StackPane>
+    </StackPane>
+</VBox>

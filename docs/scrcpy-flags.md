@@ -148,7 +148,7 @@ All only meaningful with `--video-source=camera`.
 | Flag | Values / default | GUI |
 |---|---|---|
 | `-V, --verbosity=value` | `verbose`, `debug`, `info` (default), `warn`, `error` | |
-| `--print-fps` | FPS counter in logs | |
+| `--print-fps` | FPS counter in logs | 🔧 Performance monitor (mirror FPS) |
 | `--no-cleanup` | | |
 | `--no-terminal-title` | | |
 | `--pause-on-exit[=mode]` | `true`, `false` (default), `if-error` | |

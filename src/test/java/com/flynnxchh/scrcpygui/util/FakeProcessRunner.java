@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
@@ -90,6 +91,19 @@ public class FakeProcessRunner implements ProcessRunner {
             }
         }
         return new BinaryProcessResult(-1, new byte[0], "not stubbed: " + command, false);
+    }
+
+    /** Shells for {@link #startInteractive}, by its command; null fails like a missing exe. */
+    public Function<List<String>, InteractiveProcess> shells = command -> null;
+
+    @Override
+    public InteractiveProcess startInteractive(List<String> command, Path workingDir, Map<String, String> env)
+            throws IOException {
+        InteractiveProcess p = shells.apply(command);
+        if (p == null) {
+            throw new IOException("not stubbed: " + command);
+        }
+        return p;
     }
 
     /** Queues the next process {@link #start} returns. */

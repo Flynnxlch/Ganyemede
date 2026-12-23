@@ -189,7 +189,8 @@ public final class Dialogs {
                 {"AtlantaFX", "mkpaz", "MIT"},
                 {"Ikonli", "Andres Almiray", "Apache-2.0"},
                 {"Feather icons", "Cole Bemis", "MIT"},
-                {"Inter (modified)", "The Inter Project Authors", "SIL OFL 1.1"}};
+                {"Inter (modified)", "The Inter Project Authors", "SIL OFL 1.1"},
+                {"adbtop (inspiration)", "aabolfazl", "MIT"}};
         for (int i = 0; i < rows.length; i++) {
             for (int col = 0; col < 3; col++) {
                 Label cell = new Label(rows[i][col]);

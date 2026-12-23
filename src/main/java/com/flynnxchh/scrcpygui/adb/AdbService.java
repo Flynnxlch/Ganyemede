@@ -2,6 +2,7 @@ package com.flynnxchh.scrcpygui.adb;
 
 import com.flynnxchh.scrcpygui.util.BinaryProcessResult;
 import com.flynnxchh.scrcpygui.util.MediaFileNames;
+import com.flynnxchh.scrcpygui.util.InteractiveProcess;
 import com.flynnxchh.scrcpygui.util.ProcessResult;
 import com.flynnxchh.scrcpygui.util.ProcessRunner;
 import java.io.IOException;
@@ -404,6 +405,11 @@ public final class AdbService {
         }
         boolean hasPort = s.startsWith("[") ? s.contains("]:") : s.contains(":");
         return Optional.of(hasPort ? s : s + ":" + DEFAULT_PORT);
+    }
+
+    /** A long-running {@code adb shell} for many quick reads (performance monitor). The caller must close it. */
+    public InteractiveProcess openShell(String serial) throws IOException {
+        return runner.startInteractive(List.of(adb.toString(), "-s", serial, "shell"), workingDir, Map.of());
     }
 
     private String run(String action, Duration timeout, String... args) {

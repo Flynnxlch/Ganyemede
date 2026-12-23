@@ -21,6 +21,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** One scrcpy process for one device serial: output to the log, state changes to a listener, stop with fallback. */
 public final class ScrcpySession {
@@ -57,6 +59,14 @@ public final class ScrcpySession {
     }
 
     static final int TAIL_LINES = 15;
+    /** {@code --print-fps} output, e.g. "INFO: 60 fps (+2 frames skipped)"; group 1 is empty for started/stopped. */
+    private static final Pattern FPS_LINE = Pattern.compile(
+            "(?:INFO: )?(?:(\\d+) fps(?: \\(\\+\\d+ frames skipped\\))?|FPS counter (?:started|stopped))");
+    /** scrcpy prints one line per second; without one for this long (e.g. --no-window) there is no mirror FPS. */
+    private static final Duration FPS_FRESH = Duration.ofSeconds(3);
+
+    private record MirrorFps(int fps, Instant at) {
+    }
 
     private final String serial;
     private final LogSink log;
@@ -72,6 +82,7 @@ public final class ScrcpySession {
     private volatile RunningProcess process;
     private volatile Thread reader;
     private volatile Instant runningSince;
+    private volatile MirrorFps mirrorFps;
     private volatile Instant endedAt;
 
     /**
@@ -138,6 +149,13 @@ public final class ScrcpySession {
         try (BufferedReader r = new BufferedReader(new InputStreamReader(p.output(), StandardCharsets.UTF_8))) {
             String line;
             while ((line = r.readLine()) != null) {
+                Matcher fps = FPS_LINE.matcher(line.strip());
+                if (fps.matches()) { // one per second: would bury the log and push real errors out of the tail
+                    if (fps.group(1) != null) {
+                        mirrorFps = new MirrorFps(Integer.parseInt(fps.group(1)), Instant.now());
+                    }
+                    continue;
+                }
                 synchronized (tail) {
                     tail.addLast(line);
                     if (tail.size() > TAIL_LINES) {
@@ -190,6 +208,13 @@ public final class ScrcpySession {
             log.warn("[" + serial + "] No recording was saved (" + file + " is missing or empty). "
                     + "See the scrcpy output above.");
         }
+    }
+
+    /** What the mirror window displays per second, from {@code --print-fps}; empty when nothing recent was printed. */
+    OptionalInt mirrorFps() {
+        MirrorFps m = mirrorFps;
+        return m != null && status.state().active() && m.at().isAfter(Instant.now().minus(FPS_FRESH))
+                ? OptionalInt.of(m.fps()) : OptionalInt.empty();
     }
 
     /** The recording in progress, while the session is running with {@code --record}. */

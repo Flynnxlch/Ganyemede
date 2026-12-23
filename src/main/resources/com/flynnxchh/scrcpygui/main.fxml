@@ -91,9 +91,10 @@
                             <rowConstraints><RowConstraints percentHeight="100" minHeight="0"/></rowConstraints>
                             <fx:include fx:id="quick" source="quick-actions.fxml"/>
                             <fx:include fx:id="stream" source="stream-settings.fxml" GridPane.columnIndex="1"/>
-                            <fx:include fx:id="recent" source="recent-sessions.fxml" GridPane.columnIndex="2"/>
+                            <fx:include fx:id="performance" source="performance-card.fxml" GridPane.columnIndex="2"/>
                         </GridPane>
                     </GridPane>
+                    <fx:include fx:id="details" source="device-details.fxml" visible="false"/>
                     <fx:include fx:id="library" source="library.fxml" visible="false"/>
                     <fx:include fx:id="settings" source="settings.fxml" visible="false"/>
                     <LogPanel fx:id="logPanel" visible="false"/>

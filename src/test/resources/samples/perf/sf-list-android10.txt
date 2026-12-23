@@ -1,0 +1,6 @@
+Display 4630946650788219010 name="Built-in Screen"#0
+Background for SurfaceView - com.example.game/com.example.game.Main#0
+SurfaceView - com.example.game/com.example.game.Main#0
+com.example.game/com.example.game.Main#0
+com.example.game.helper/com.example.Main#0
+StatusBar#0

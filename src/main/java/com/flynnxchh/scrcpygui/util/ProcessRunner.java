@@ -31,4 +31,8 @@ public interface ProcessRunner {
      * @throws IOException if the process can't be started (missing exe, missing DLL…)
      */
     RunningProcess start(List<String> command, Path workingDir, Map<String, String> env) throws IOException;
+
+    /** Like {@link #start}, but stdin stays open for the caller to write to. */
+    InteractiveProcess startInteractive(List<String> command, Path workingDir, Map<String, String> env)
+            throws IOException;
 }

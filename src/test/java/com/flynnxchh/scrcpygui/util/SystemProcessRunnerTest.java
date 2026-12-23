@@ -88,6 +88,16 @@ class SystemProcessRunnerTest {
     }
 
     @Test
+    void startInteractive_answersOverStdin_andEndsWhenItCloses() throws Exception {
+        InteractiveProcess p = runner.startInteractive(List.of("findstr", "x"), here, Map.of());
+        p.input().write("ax\nb\n".getBytes(StandardCharsets.UTF_8));
+        p.input().close();
+
+        assertEquals("ax", new String(p.output().readAllBytes(), StandardCharsets.UTF_8).strip());
+        assertEquals(0, p.onExit().get(10, TimeUnit.SECONDS));
+    }
+
+    @Test
     void start_missingExecutable_throws() {
         assertThrows(IOException.class,
                 () -> runner.start(List.of(here.resolve("no such tool.exe").toString()), here, Map.of()));

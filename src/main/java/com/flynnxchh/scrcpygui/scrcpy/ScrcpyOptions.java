@@ -7,7 +7,8 @@ import java.util.OptionalInt;
 
 /**
  * Every setting the GUI can pass to scrcpy (CLAUDE.md §10). {@code 0} means "not set" for the size, fps, display and
- * window-size fields. Change it with {@link #toBuilder()}; {@link ScrcpyCommandBuilder} turns it into flags.
+ * window-size fields. {@code printFps} is the app's own (performance monitor), never saved per device.
+ * Change it with {@link #toBuilder()}; {@link ScrcpyCommandBuilder} turns it into flags.
  */
 public record ScrcpyOptions(
         int maxSize, int maxFps, int videoBitRateM, VideoCodec videoCodec, Optional<String> videoEncoder,
@@ -19,7 +20,7 @@ public record ScrcpyOptions(
         Optional<CameraFacing> cameraFacing, Optional<String> cameraSize, int cameraFps,
         Optional<Path> recordFile, RecordFormat recordFormat, boolean recordWithoutWindow,
         KeyboardMode keyboard, MouseMode mouse, GamepadMode gamepad, TextInputMode textInput,
-        boolean clipboardAutosync, boolean legacyPaste) {
+        boolean clipboardAutosync, boolean legacyPaste, boolean printFps) {
 
     /** scrcpy 5.0.1 defaults (from its --help). */
     public static final int DEFAULT_VIDEO_BIT_RATE_M = 8;
@@ -127,6 +128,7 @@ public record ScrcpyOptions(
         private TextInputMode textInput = TextInputMode.AUTOMATIC;
         private boolean clipboardAutosync = true;
         private boolean legacyPaste;
+        private boolean printFps;
 
         public Builder() {
         }
@@ -144,7 +146,7 @@ public record ScrcpyOptions(
             cameraFacing = o.cameraFacing; cameraSize = o.cameraSize; cameraFps = o.cameraFps;
             recordFile = o.recordFile; recordFormat = o.recordFormat; recordWithoutWindow = o.recordWithoutWindow;
             keyboard = o.keyboard; mouse = o.mouse; gamepad = o.gamepad; textInput = o.textInput;
-            clipboardAutosync = o.clipboardAutosync; legacyPaste = o.legacyPaste;
+            clipboardAutosync = o.clipboardAutosync; legacyPaste = o.legacyPaste; printFps = o.printFps;
         }
 
         public Builder maxSize(int v) { maxSize = v; return this; }
@@ -183,6 +185,7 @@ public record ScrcpyOptions(
         public Builder textInput(TextInputMode v) { textInput = v; return this; }
         public Builder clipboardAutosync(boolean v) { clipboardAutosync = v; return this; }
         public Builder legacyPaste(boolean v) { legacyPaste = v; return this; }
+        public Builder printFps(boolean v) { printFps = v; return this; }
 
         public ScrcpyOptions build() {
             return new ScrcpyOptions(maxSize, maxFps, videoBitRateM, videoCodec, videoEncoder, videoSource,
@@ -190,7 +193,7 @@ public record ScrcpyOptions(
                     control, stayAwake, showTouches, turnScreenOff, powerOffOnClose, alwaysOnTop, fullscreen,
                     borderless, windowX, windowY, windowWidth, windowHeight, cameraFacing, cameraSize, cameraFps,
                     recordFile, recordFormat, recordWithoutWindow, keyboard, mouse, gamepad, textInput,
-                    clipboardAutosync, legacyPaste);
+                    clipboardAutosync, legacyPaste, printFps);
         }
 
         private static Optional<String> blankToEmpty(String v) {

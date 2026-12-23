@@ -1,0 +1,2 @@
+  mCurrentFocus=Window{bb62ccd u0 com.android.settings/com.android.settings.Settings$DevelopmentSettingsActivity type=1 }
+  mFocusedApp=ActivityRecord{100378448 u0 com.android.settings/.Settings$DevelopmentSettingsActivity t10780 d0}
