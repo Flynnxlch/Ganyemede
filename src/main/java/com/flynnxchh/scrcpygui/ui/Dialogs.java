@@ -3,6 +3,7 @@ package com.flynnxchh.scrcpygui.ui;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyVersion;
 import com.flynnxchh.scrcpygui.settings.AppConfig;
 import com.flynnxchh.scrcpygui.util.ErrorDiagnostics;
+import com.flynnxchh.scrcpygui.util.Os;
 import com.flynnxchh.scrcpygui.util.ToolPaths;
 import com.flynnxchh.scrcpygui.util.ToolValidator;
 import java.awt.Desktop;
@@ -15,6 +16,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import javafx.animation.FadeTransition;
 import javafx.application.Platform;
@@ -109,7 +111,7 @@ public final class Dialogs {
         }
     }
 
-    /** Error popup shown when scrcpy isn't found in Drop/, is incomplete, has the wrong version, or adb fails. */
+    /** Error popup shown when scrcpy isn't found in Drop/, is incomplete, or adb fails. */
     public void showMissingTools(ToolValidator.Result result, boolean offerToolPaths) {
         Dialog<ButtonType> dialog = new Dialog<>();
         frame(dialog, owner, result.scrcpyFound() ? "scrcpy can't be used yet" : "scrcpy wasn't found",
@@ -196,8 +198,9 @@ public final class Dialogs {
                 credits.add(cell, col, i);
             }
         }
-        Optional<Path> license = ToolPaths.resolve(config.scrcpyDir(), ToolPaths.runningAppDir(),
-                Path.of("").toAbsolutePath()).map(r -> r.scrcpyDir().resolve("LICENSE.txt")).filter(Files::isRegularFile);
+        Optional<Path> license = ToolPaths.forThisPc().resolve(config.scrcpyDir()).stream()
+                .flatMap(r -> Stream.of("LICENSE.txt", "LICENSE").map(r.scrcpyDir()::resolve)) // Windows, Linux release
+                .filter(Files::isRegularFile).findFirst();
         Button scrcpyLicense = new Button("Open scrcpy's license", new FontIcon(Feather.EXTERNAL_LINK));
         scrcpyLicense.getStyleClass().add("btn-outline");
         scrcpyLicense.setDisable(license.isEmpty());
@@ -211,10 +214,10 @@ public final class Dialogs {
     /** Lets the user pick the scrcpy folder, validate it, and save it to the config. */
     public void showToolPaths() {
         Dialog<ButtonType> dialog = new Dialog<>();
-        frame(dialog, owner, "Tool paths", "Folder that contains scrcpy.exe (scrcpy " + ScrcpyVersion.PINNED + ")");
+        frame(dialog, owner, "Tool paths", "Folder that contains " + Os.current().exe("scrcpy") + " (scrcpy " + ScrcpyVersion.PINNED + ")");
 
         TextField folder = new TextField(config.scrcpyDir().map(Path::toString).orElse(""));
-        folder.setPromptText("Empty: use Drop/ next to the app");
+        folder.setPromptText("Empty: use Drop/, then the PATH");
         HBox.setHgrow(folder, Priority.ALWAYS);
         Button browse = new Button("Browse…", new FontIcon(Feather.FOLDER));
         browse.getStyleClass().add("btn-outline");
@@ -254,7 +257,7 @@ public final class Dialogs {
                     r.problems().forEach(p -> lines.add("Problem: " + p));
                     results.setText(String.join("\n", lines));
                     validate.setDisable(false);
-                    String where = text.isBlank() ? "default Drop/ search" : text.trim();
+                    String where = text.isBlank() ? "the default search" : text.trim();
                     if (r.ok()) {
                         log.ok("Validation passed for " + where + ".");
                     } else {
@@ -370,7 +373,7 @@ public final class Dialogs {
         return text == null || text.isBlank() || parse(text).isPresent();
     }
 
-    /** Creates the folder if needed and opens it in Explorer. */
+    /** Creates the folder if needed and opens it in the file manager. */
     static void openFolder(Path dir, LogPanel log) {
         Thread.ofVirtual().start(() -> {
             try {
@@ -387,6 +390,10 @@ public final class Dialogs {
     static void open(Path path, LogPanel log) {
         Thread.ofVirtual().start(() -> {
             try {
+                if (Os.current() == Os.LINUX) {
+                    openOnLinux(path, log);
+                    return;
+                }
                 if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
                     log.warn("Opening files isn't supported here: " + path);
                     return;
@@ -398,10 +405,24 @@ public final class Dialogs {
         });
     }
 
+    /** xdg-open, because Java's Desktop is often unsupported or hangs beside JavaFX on Linux. */
+    private static void openOnLinux(Path path, LogPanel log) throws IOException, InterruptedException {
+        Process p = new ProcessBuilder(openCommand(path)).redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        // It may keep running as long as the opened app does; a failure shows up right away.
+        if (p.waitFor(5, TimeUnit.SECONDS) && p.exitValue() != 0) {
+            log.error("Could not open " + path + ": xdg-open exit code " + p.exitValue());
+        }
+    }
+
+    static List<String> openCommand(Path path) {
+        return List.of("xdg-open", path.toAbsolutePath().toString());
+    }
+
     /** A typed folder is checked on its own (no fallback, so a wrong folder is reported); blank = default search. */
     private static Optional<ToolPaths.Resolved> resolveFor(String folderText) {
-        return parse(folderText).map(ToolPaths::inFolder).orElseGet(() -> ToolPaths.resolve(Optional.empty(),
-                ToolPaths.runningAppDir(), Path.of("").toAbsolutePath()));
+        ToolPaths paths = ToolPaths.forThisPc();
+        return parse(folderText).map(paths::inFolder).orElseGet(() -> paths.resolve(Optional.empty()));
     }
 
     private static Optional<Path> parse(String text) {

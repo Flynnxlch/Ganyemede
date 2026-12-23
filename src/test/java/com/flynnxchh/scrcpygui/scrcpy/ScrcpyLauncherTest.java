@@ -46,7 +46,7 @@ class ScrcpyLauncherTest {
     private final FakeProcessRunner fake = new FakeProcessRunner();
     private final RecordingLog log = new RecordingLog();
     private final List<String> events = new CopyOnWriteArrayList<>(); // "serial STATE"
-    private final ScrcpyLauncher launcher = new ScrcpyLauncher(fake, new ToolPaths.Resolved(DIR, List.of()),
+    private final ScrcpyLauncher launcher = new ScrcpyLauncher(fake, new ToolPaths.Resolved(DIR.resolve("scrcpy.exe"), DIR.resolve("adb.exe"), List.of()),
             DIR.resolve("adb.exe"), log, Runnable::run, (s, st) -> events.add(s + " " + st.state()),
             Duration.ZERO, Duration.ofMillis(100));
 
@@ -205,7 +205,7 @@ class ScrcpyLauncherTest {
         FakeProcess second = new FakeProcess("");
         fake.nextStart(first).nextStart(second);
         List<State> seenByUi = new CopyOnWriteArrayList<>(); // what the UI reads on each event (drives Start)
-        ScrcpyLauncher l = new ScrcpyLauncher(fake, new ToolPaths.Resolved(DIR, List.of()), DIR.resolve("adb.exe"),
+        ScrcpyLauncher l = new ScrcpyLauncher(fake, new ToolPaths.Resolved(DIR.resolve("scrcpy.exe"), DIR.resolve("adb.exe"), List.of()), DIR.resolve("adb.exe"),
                 log, Runnable::run, (s, st) -> seenByUi.add(this.restartLauncher.get().status(s).state()),
                 Duration.ZERO, Duration.ofMillis(100));
         restartLauncher.set(l);
@@ -243,7 +243,7 @@ class ScrcpyLauncherTest {
                 return p;
             }
         };
-        ScrcpyLauncher l = new ScrcpyLauncher(slowStart, new ToolPaths.Resolved(DIR, List.of()),
+        ScrcpyLauncher l = new ScrcpyLauncher(slowStart, new ToolPaths.Resolved(DIR.resolve("scrcpy.exe"), DIR.resolve("adb.exe"), List.of()),
                 DIR.resolve("adb.exe"), log, Runnable::run, (s, st) -> { }, Duration.ZERO, Duration.ofMillis(100));
         self.set(l);
 

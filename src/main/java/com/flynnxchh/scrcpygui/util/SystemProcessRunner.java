@@ -96,15 +96,13 @@ public final class SystemProcessRunner implements ProcessRunner {
         };
     }
 
-    private static final boolean WINDOWS = System.getProperty("os.name", "").startsWith("Windows");
-
     /**
      * Windows only: asks the process to close its windows ({@code taskkill} without {@code /F} sends WM_CLOSE), the
      * same as clicking X. Java's own destroy() is TerminateProcess there, which would cut off an MP4 recording
      * before scrcpy writes its index. False when there's no window to close (e.g. {@code --no-window}).
      */
     private static boolean closeWindows(Process p) {
-        if (!WINDOWS) {
+        if (Os.current() != Os.WINDOWS) {
             return false; // destroy() is already SIGTERM, which scrcpy handles as a clean quit
         }
         try {

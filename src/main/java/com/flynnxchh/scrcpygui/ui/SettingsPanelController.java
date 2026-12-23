@@ -332,11 +332,15 @@ public class SettingsPanelController {
     /** @param preview the full scrcpy command, or empty when there is none */
     void showCommand(String preview) {
         // Without the folder, so the flags fit; Copy takes the full command.
-        String shown = preview.replaceFirst("^.*?scrcpy\\.exe\"?", "scrcpy.exe");
+        String shown = withoutFolder(preview);
         if (!command.getText().equals(shown)) {
             command.setText(shown);
         }
         copyCommand.setDisable(preview.isEmpty());
+    }
+
+    static String withoutFolder(String preview) {
+        return preview.replaceFirst("^(?:\"[^\"]*[\\\\/]([^\"]+)\"|\\S*[\\\\/](\\S+))", "$1$2");
     }
 
     void showAppSettings(boolean dark, boolean reduced) {

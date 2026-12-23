@@ -1,5 +1,6 @@
 package com.flynnxchh.scrcpygui.settings;
 
+import com.flynnxchh.scrcpygui.util.Os;
 import com.flynnxchh.scrcpygui.util.ToolPaths;
 import java.io.IOException;
 import java.io.Reader;
@@ -11,10 +12,11 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 
-/** Global settings, stored as {@code config.properties} in {@code %APPDATA%\ScrcpyGUI} (CLAUDE.md §6). */
+/** Global settings, stored as {@code config.properties} in the {@link #dirFor settings folder} (CLAUDE.md §6). */
 public final class AppConfig {
 
     private static final System.Logger LOG = System.getLogger(AppConfig.class.getName());
@@ -35,11 +37,24 @@ public final class AppConfig {
         this.file = baseDir.resolve("config.properties");
     }
 
-    /** Config for the current Windows user: {@code %APPDATA%\ScrcpyGUI}, or {@code ~/ScrcpyGUI} without APPDATA. */
+    /** Config for the current user, in {@link #dirFor}. */
     public static AppConfig forUser() {
-        String appData = System.getenv("APPDATA");
-        Path base = appData != null ? Path.of(appData) : Path.of(System.getProperty("user.home"));
-        return new AppConfig(base.resolve("ScrcpyGUI"));
+        return new AppConfig(dirFor(Os.current(), System.getenv(), Path.of(System.getProperty("user.home"))));
+    }
+
+    /**
+     * Windows: {@code %APPDATA%\ScrcpyGUI}, or {@code ~/ScrcpyGUI} without APPDATA. Linux:
+     * {@code $XDG_CONFIG_HOME/ScrcpyGUI}, or {@code ~/.config/ScrcpyGUI} if it's unset or relative (XDG spec).
+     */
+    static Path dirFor(Os os, Map<String, String> env, Path home) {
+        Path base;
+        if (os == Os.WINDOWS) {
+            base = env.containsKey("APPDATA") ? Path.of(env.get("APPDATA")) : home;
+        } else {
+            Path xdg = Path.of(env.getOrDefault("XDG_CONFIG_HOME", ""));
+            base = xdg.isAbsolute() ? xdg : home.resolve(".config");
+        }
+        return base.resolve("ScrcpyGUI");
     }
 
     /** Reads the file. A missing or unreadable file leaves the defaults in place; it never throws. */
@@ -99,7 +114,7 @@ public final class AppConfig {
         }
     }
 
-    /** The adb to run: the troubleshooting override if set, else the one bundled with scrcpy (§3). */
+    /** The adb to run: the troubleshooting override if set, else the one found with scrcpy (§3). */
     public Path effectiveAdb(ToolPaths.Resolved resolved) {
         return adbOverride.orElse(resolved.adb());
     }

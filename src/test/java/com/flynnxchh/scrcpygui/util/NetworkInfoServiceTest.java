@@ -25,7 +25,7 @@ class NetworkInfoServiceTest {
     private final FakeProcessRunner fake = new FakeProcessRunner();
     private final List<String> probed = new ArrayList<>();
     private boolean portOpen;
-    private final NetworkInfoService service = new NetworkInfoService(fake, (host, port, timeout) -> {
+    private final NetworkInfoService service = new NetworkInfoService(Os.WINDOWS, fake, (host, port, timeout) -> {
         probed.add(host + ":" + port);
         return portOpen;
     });
@@ -55,6 +55,14 @@ class NetworkInfoServiceTest {
                         "(Get-NetConnectionProfile -InterfaceAlias $env:SCRCPY_IFACE).NetworkCategory")),
                 fake.calls.stream().map(FakeProcessRunner.Call::command).toList());
         assertEquals(List.of(Map.of(), Map.of(), Map.of("SCRCPY_IFACE", "Wi-Fi")), fake.envs);
+    }
+
+    @Test
+    void linux_runsNothing() {
+        NetworkInfoService linux = new NetworkInfoService(Os.LINUX, fake, (host, port, timeout) -> true);
+
+        assertEquals(WifiNetworkInfo.DISCONNECTED, linux.inspect());
+        assertEquals(List.of(), fake.calls);
     }
 
     @ParameterizedTest

@@ -319,7 +319,7 @@ public final class AdbService {
     }
 
     /**
-     * Explains a failed network connect from adb's Windows socket error (codes captured from the bundled adb, see
+     * Explains a failed network connect from adb's socket error (Windows codes captured from the bundled adb, see
      * {@code samples/adb-connect-*.txt}); empty when the output isn't a known network error.
      */
     static String networkHint(String adbOutput) {
@@ -336,7 +336,8 @@ public final class AdbService {
             return "The phone isn't listening on that port: set it up with a USB cable again, or use the IP:port shown under "
                     + "Wireless debugging.";
         }
-        if (s.contains("(10051)") || s.contains("(10065)") || s.contains("unreachable")) {
+        if (s.contains("(10051)") || s.contains("(10065)") || s.contains("unreachable")
+                || s.contains("no route to host")) {
             return "The PC can't reach that address: wake the phone and try again, and check both are on the same "
                     + "network. Some shared Wi-Fi also blocks devices from reaching each other.";
         }

@@ -5,7 +5,6 @@ import com.flynnxchh.scrcpygui.adb.AdbService;
 import com.flynnxchh.scrcpygui.adb.DeviceWatcher;
 import com.flynnxchh.scrcpygui.scrcpy.CapabilitiesService;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyLauncher;
-import com.flynnxchh.scrcpygui.scrcpy.ScrcpyVersion;
 import com.flynnxchh.scrcpygui.settings.AppConfig;
 import com.flynnxchh.scrcpygui.settings.SettingsStore;
 import com.flynnxchh.scrcpygui.ui.Dialogs;
@@ -14,6 +13,7 @@ import com.flynnxchh.scrcpygui.ui.MainController;
 import com.flynnxchh.scrcpygui.ui.Motion;
 import com.flynnxchh.scrcpygui.ui.ThemeManager;
 import com.flynnxchh.scrcpygui.util.NetworkInfoService;
+import com.flynnxchh.scrcpygui.util.Os;
 import com.flynnxchh.scrcpygui.util.SystemProcessRunner;
 import com.flynnxchh.scrcpygui.util.ToolPaths;
 import com.flynnxchh.scrcpygui.util.ToolValidator;
@@ -27,6 +27,7 @@ import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.fxml.FXMLLoader;
 import javafx.geometry.Rectangle2D;
+import javafx.scene.control.Alert;
 import javafx.scene.image.Image;
 import javafx.stage.Screen;
 import javafx.scene.Parent;
@@ -48,6 +49,11 @@ public class App extends Application {
 
     @Override
     public void start(Stage stage) throws Exception {
+        if (Os.current() == Os.OTHER) {
+            new Alert(Alert.AlertType.ERROR, "This system is not supported. scrcpy GUI runs on Windows and Linux.").showAndWait();
+            Platform.exit();
+            return;
+        }
         config = AppConfig.forUser().load();
         ThemeManager theme = new ThemeManager(config);
         ThemeManager.loadFonts();
@@ -100,17 +106,17 @@ public class App extends Application {
             ToolValidator.Result result;
             Optional<ToolPaths.Resolved> resolved;
             try {
-                resolved = ToolPaths.resolve(config.scrcpyDir(), ToolPaths.runningAppDir(),
-                        Path.of("").toAbsolutePath());
+                resolved = ToolPaths.forThisPc().resolve(config.scrcpyDir());
                 result = validator.validate(resolved, config);
             } catch (RuntimeException e) {
                 log.error("Tool check failed: " + e);
                 return;
             }
             result.summaryLines().forEach(log::info);
+            result.warnings().forEach(log::warn);
             result.problems().forEach(log::error);
             if (result.ok()) {
-                log.ok("Tools ready: scrcpy " + ScrcpyVersion.PINNED + " and the bundled adb work.");
+                log.ok("Tools ready: scrcpy " + result.versionLine().orElseThrow() + " and adb work.");
             }
             Platform.runLater(() -> {
                 controller.showToolStatus(result);

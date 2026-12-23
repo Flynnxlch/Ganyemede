@@ -1,11 +1,14 @@
 # Drop/ — put the full scrcpy release here
 
-This app does **not** include scrcpy. It launches the official `scrcpy.exe` from this folder.
-You need to download it once and extract **the whole release** here.
+This app does **not** include scrcpy. It launches the official scrcpy (`scrcpy.exe` on Windows, `scrcpy` on Linux) from this folder.
+You need to download it once and extract **the whole release** here. A `git clone` of scrcpy does not work: that is only the source code.
 
-Pinned version: **scrcpy 5.0.1, Windows 64-bit** (`scrcpy-win64-v5.0.1.zip`).
+Pinned version: **scrcpy 5.0.1**
 
-## Steps
+- Windows 64-bit: `scrcpy-win64-v5.0.1.zip`
+- Linux x86_64: `scrcpy-linux-x86_64-v5.0.1.tar.gz` (see [Linux](#linux))
+
+## Windows: steps
 
 1. Open the official releases page: <https://github.com/Genymobile/scrcpy/releases>
 2. Find **v5.0.1** and download `scrcpy-win64-v5.0.1.zip`.
@@ -30,10 +33,11 @@ Pinned version: **scrcpy 5.0.1, Windows 64-bit** (`scrcpy-win64-v5.0.1.zip`).
    └─ …all other files…
    ```
 
-   The app looks for `scrcpy.exe` in `Drop/` first, then one folder below.
-   Use only one copy; don't keep several versions side by side.
+   The app looks for `scrcpy.exe` (`scrcpy` on Linux) in `Drop/` first, then one folder below.
+   Use only one copy per system; don't keep several versions side by side. A Windows and a Linux build may sit
+   next to each other, each in its own folder.
 
-## Check that everything is there
+## Windows: check that everything is there
 
 The folder containing `scrcpy.exe` must also contain **all** of these:
 
@@ -50,7 +54,7 @@ The folder containing `scrcpy.exe` must also contain **all** of these:
 
 **Copying only `scrcpy.exe` will not work.** It needs the DLLs, `scrcpy-server` and `adb.exe` next to it.
 
-## Quick test
+## Windows: quick test
 
 Open a terminal in the folder that contains `scrcpy.exe` and run:
 
@@ -60,6 +64,21 @@ scrcpy.exe --version
 
 The first line must say `scrcpy 5.0.1`. If you see a "missing DLL" error, the extraction was incomplete:
 delete the folder and extract the whole zip again.
+
+## Linux
+
+1. Download `scrcpy-linux-x86_64-v5.0.1.tar.gz` from the [v5.0.1 release](https://github.com/Genymobile/scrcpy/releases/tag/v5.0.1).
+2. In the project folder, run:
+
+   ```sh
+   tar -xzf scrcpy-linux-x86_64-v5.0.1.tar.gz -C Drop/
+   Drop/scrcpy-linux-x86_64-v5.0.1/scrcpy --version
+   ```
+
+   The first line must say `scrcpy 5.0.1`.
+
+Keep `scrcpy`, `adb` and `scrcpy-server` together in one folder. If the app says a file isn't marked as executable, run
+the `chmod +x` command it shows. If scrcpy is installed as a package instead, `Drop/` can stay empty.
 
 ## Git
 

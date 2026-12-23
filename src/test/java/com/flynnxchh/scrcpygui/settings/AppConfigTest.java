@@ -4,11 +4,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.flynnxchh.scrcpygui.util.Os;
 import com.flynnxchh.scrcpygui.util.ToolPaths;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -96,12 +98,29 @@ class AppConfigTest {
     @Test
     void adbOverrideWinsOverBundled() {
         Path dir = Path.of("C:/project fork/Drop/scrcpy-win64-v5.0.1");
-        ToolPaths.Resolved resolved = new ToolPaths.Resolved(dir, List.of());
+        ToolPaths.Resolved resolved = new ToolPaths.Resolved(dir.resolve("scrcpy.exe"), dir.resolve("adb.exe"), List.of());
         AppConfig c = new AppConfig(tmp);
 
         assertEquals(dir.resolve("adb.exe"), c.effectiveAdb(resolved));
         c.adbOverride(Path.of("C:/Other/adb.exe"));
         assertEquals(Path.of("C:/Other/adb.exe"), c.effectiveAdb(resolved));
+    }
+
+    @Test
+    void settingsFolder_perOs() {
+        Path home = tmp.resolve("home");
+        Path set = tmp.resolve("set");
+        assertEquals(set.resolve("ScrcpyGUI"),
+                AppConfig.dirFor(Os.WINDOWS, Map.of("APPDATA", set.toString(), "XDG_CONFIG_HOME", "x"), home));
+        assertEquals(home.resolve("ScrcpyGUI"), AppConfig.dirFor(Os.WINDOWS, Map.of(), home));
+
+        Path fallback = home.resolve(".config").resolve("ScrcpyGUI");
+        assertEquals(set.resolve("ScrcpyGUI"),
+                AppConfig.dirFor(Os.LINUX, Map.of("XDG_CONFIG_HOME", set.toString()), home));
+        for (Map<String, String> env : List.of(Map.<String, String>of(), Map.of("XDG_CONFIG_HOME", ""),
+                Map.of("XDG_CONFIG_HOME", "relative/dir"))) {
+            assertEquals(fallback, AppConfig.dirFor(Os.LINUX, env, home), env::toString);
+        }
     }
 
     @Test

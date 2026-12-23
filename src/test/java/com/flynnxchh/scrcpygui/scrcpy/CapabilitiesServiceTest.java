@@ -28,7 +28,7 @@ class CapabilitiesServiceTest {
     private final ScrcpyLauncherTest.RecordingLog log = new ScrcpyLauncherTest.RecordingLog();
     private final FakeProcessRunner fake = new FakeProcessRunner();
     private final CapabilitiesService service =
-            new CapabilitiesService(fake, new ToolPaths.Resolved(DIR, List.of()), ADB, log);
+            new CapabilitiesService(fake, new ToolPaths.Resolved(DIR.resolve("scrcpy.exe"), DIR.resolve("adb.exe"), List.of()), ADB, log);
 
     static Device device(String serial, DeviceState state, int sdk) {
         return Device.listed(serial, state, Optional.of("Phone"), Optional.empty(), Optional.empty())

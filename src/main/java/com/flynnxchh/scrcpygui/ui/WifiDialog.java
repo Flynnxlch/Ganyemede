@@ -95,7 +95,7 @@ final class WifiDialog {
     final Label pillName = new Label();
     final Label pillAddress = new Label();
     final Label pillProfile = new Label();
-    private final HBox pill = new HBox(pillIcon, pillName, pillAddress, pillProfile);
+    final HBox pill = new HBox(pillIcon, pillName, pillAddress, pillProfile);
     final Tooltip pillTip = new Tooltip();
     private final Button scanIcon = new Button(null, new FontIcon("fth-refresh-cw"));
     final ComboBox<WifiCandidate> phones = phoneBox("Phone on this Wi-Fi", WifiCandidate::displayLabel);
@@ -207,6 +207,7 @@ final class WifiDialog {
         pillProfile.setMinWidth(Region.USE_PREF_SIZE);
         HBox.setHgrow(pill, Priority.ALWAYS);
         Tooltip.install(pill, pillTip);
+        show(pill, network.supported());
         scanIcon.getStyleClass().add("btn-icon");
         scanIcon.setTooltip(new Tooltip("Scan this Wi-Fi again"));
         scanIcon.setAccessibleText("Scan this Wi-Fi again");

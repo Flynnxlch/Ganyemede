@@ -13,6 +13,7 @@ import com.flynnxchh.scrcpygui.adb.WifiCandidate.Kind;
 import com.flynnxchh.scrcpygui.settings.AppConfig;
 import com.flynnxchh.scrcpygui.util.FakeProcessRunner;
 import com.flynnxchh.scrcpygui.util.NetworkInfoService;
+import com.flynnxchh.scrcpygui.util.Os;
 import com.flynnxchh.scrcpygui.util.ProcessResult;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -97,10 +98,12 @@ class WifiDialogTest {
         fake.whenArgs(List.of("mdns", "services"), ok(sample("adb-mdns-services.txt")));
     }
 
+    private Os os = Os.WINDOWS;
+
     /** Opens the dialog and waits for its first scan. */
     private void open() throws Exception {
         fx(() -> {
-            NetworkInfoService net = new NetworkInfoService(fake, (host, port, timeout) -> gatewayOpen);
+            NetworkInfoService net = new NetworkInfoService(os, fake, (host, port, timeout) -> gatewayOpen);
             dialog = new WifiDialog(new AdbService(fake, dir.resolve("adb.exe"), dir), net, config, new LogPanel(),
                     () -> { });
             dialog.show(null, devices);
@@ -119,6 +122,14 @@ class WifiDialogTest {
             dialog.dialog.close();
             return null;
         });
+    }
+
+    @Test
+    void linux_hidesTheNetworkPill_insteadOfClaimingNoWifi() throws Exception {
+        os = Os.LINUX;
+        open();
+        assertFalse(dialog.pill.isVisible());
+        assertTrue(fake.calls.stream().noneMatch(c -> c.command().get(0).contains("netsh")));
     }
 
     private void select(Kind kind) {

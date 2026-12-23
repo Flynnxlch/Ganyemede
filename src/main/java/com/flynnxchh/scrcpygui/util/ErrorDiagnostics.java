@@ -22,8 +22,8 @@ public final class ErrorDiagnostics {
 
     /** Windows STATUS_DLL_NOT_FOUND (0xC0000135), as the signed exit code Java reports. */
     static final int DLL_NOT_FOUND = 0xC0000135;
-    /** Windows errors when starting a process: file, path or working folder not found. */
-    private static final Pattern NOT_FOUND = Pattern.compile("error=(2|3|267)\\b");
+    /** Starting a process failed: file, path or working folder not found. Newer JDKs on Linux write "error: 2". */
+    private static final Pattern NOT_FOUND = Pattern.compile("error(?:=|: )(2|3|267)\\b");
 
     private boolean conflictReported;
 

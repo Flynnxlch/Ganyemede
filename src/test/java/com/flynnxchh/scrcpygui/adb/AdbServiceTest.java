@@ -118,6 +118,8 @@ class AdbServiceTest {
             String msg = assertThrows(AdbException.class, () -> adb.connectWifi("192.168.1.99:5555")).getMessage();
             assertTrue(msg.contains(c.get(1)), msg);
         }
+        assertTrue(AdbService.networkHint("failed to connect to 192.168.1.99:5555: No route to host") // Linux
+                .contains("can't reach that address"));
         assertEquals("", AdbService.networkHint("unable to connect to 192.168.1.99:5555"));
     }
 

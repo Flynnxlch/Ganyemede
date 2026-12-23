@@ -32,22 +32,32 @@ public final class NetworkInfoService {
 
     private static final String IPV4 = "(\\d{1,3}(?:\\.\\d{1,3}){3})";
 
+    private final Os os;
     private final ProcessRunner runner;
     private final TcpProbe probe;
 
     public NetworkInfoService(ProcessRunner runner) {
-        this(runner, NetworkInfoService::connects);
+        this(Os.current(), runner, NetworkInfoService::connects);
     }
 
-    public NetworkInfoService(ProcessRunner runner, TcpProbe probe) {
+    public NetworkInfoService(Os os, ProcessRunner runner, TcpProbe probe) {
+        this.os = os;
         this.runner = runner;
         this.probe = probe;
+    }
+
+    /** False where the network can't be read (no netsh), so the UI doesn't claim there is no Wi-Fi. */
+    public boolean supported() {
+        return os == Os.WINDOWS;
     }
 
     /** Never throws: whatever can't be read is left empty or {@code UNKNOWN}. */
     // shortcut: expects English netsh output, and an SSID with non-ASCII letters may look garbled; use the Windows
     // WLAN API if the app has to support other Windows display languages.
     public WifiNetworkInfo inspect() {
+        if (!supported()) {
+            return WifiNetworkInfo.DISCONNECTED;
+        }
         String wlan = run(Map.of(), "netsh", "wlan", "show", "interfaces");
         for (String adapter : wlan.split("(?m)^(?=\\s*Name\\s*:)")) {
             Optional<String> name = find(adapter, "^\\s*Name\\s*:\\s*(.+?)\\s*$");
