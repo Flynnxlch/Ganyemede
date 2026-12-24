@@ -1,5 +1,6 @@
 package com.flynnxchh.scrcpygui.settings;
 
+import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions;
 import com.flynnxchh.scrcpygui.util.Os;
 import com.flynnxchh.scrcpygui.util.ToolPaths;
 import java.io.IOException;
@@ -31,6 +32,7 @@ public final class AppConfig {
     private boolean reducedMotion;
     private boolean perfMonitorEnabled = true;
     private boolean wifiAutoReconnect;
+    private ScrcpyOptions shared = ScrcpyOptions.defaults();
     // host:port → the phone's serial ("" = not known yet), oldest first
     private final LinkedHashMap<String, String> wifiAddresses = new LinkedHashMap<>();
 
@@ -74,6 +76,7 @@ public final class AppConfig {
             reducedMotion = Boolean.parseBoolean(p.getProperty("reducedMotion"));
             perfMonitorEnabled = Boolean.parseBoolean(p.getProperty("perfMonitor", "true"));
             wifiAutoReconnect = Boolean.parseBoolean(p.getProperty("wifi.autoReconnect"));
+            shared = SettingsStore.readShared(p);
             wifiAddresses.clear();
             Arrays.stream(p.getProperty("wifi.addresses", "").split(","))
                     .map(String::strip).filter(a -> !a.isEmpty()).forEach(a -> {
@@ -88,6 +91,7 @@ public final class AppConfig {
             reducedMotion = false;
             perfMonitorEnabled = true;
             wifiAutoReconnect = false;
+            shared = ScrcpyOptions.defaults();
             wifiAddresses.clear();
         }
         return this;
@@ -104,6 +108,7 @@ public final class AppConfig {
         p.setProperty("reducedMotion", Boolean.toString(reducedMotion));
         p.setProperty("perfMonitor", Boolean.toString(perfMonitorEnabled));
         p.setProperty("wifi.autoReconnect", Boolean.toString(wifiAutoReconnect));
+        SettingsStore.writeShared(p, shared);
         if (!wifiAddresses.isEmpty()) {
             p.setProperty("wifi.addresses", String.join(",", wifiAddresses.entrySet().stream()
                     .map(e -> e.getValue().isEmpty() ? e.getKey() : e.getKey() + "=" + e.getValue()).toList()));
@@ -163,6 +168,9 @@ public final class AppConfig {
     /** Read frame rate, CPU, memory, network and battery while mirroring. */
     public boolean perfMonitorEnabled() { return perfMonitorEnabled; }
     public void perfMonitorEnabled(boolean v) { perfMonitorEnabled = v; }
+    /** Input and Recording, the same for every device; its other fields mean nothing. */
+    public ScrcpyOptions shared() { return shared; }
+    public void shared(ScrcpyOptions v) { shared = v; }
     /** Reconnect the saved Wi-Fi addresses at startup (opt-in). */
     public boolean wifiAutoReconnect() { return wifiAutoReconnect; }
     public void wifiAutoReconnect(boolean v) { wifiAutoReconnect = v; }

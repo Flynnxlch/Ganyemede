@@ -2,114 +2,172 @@
 
 <?import com.flynnxchh.scrcpygui.ui.FactGrid?>
 <?import com.flynnxchh.scrcpygui.ui.FpsChart?>
+<?import com.flynnxchh.scrcpygui.ui.SharePie?>
 <?import com.flynnxchh.scrcpygui.ui.StatusText?>
 <?import com.flynnxchh.scrcpygui.ui.SuggestionBox?>
 <?import javafx.scene.control.Button?>
 <?import javafx.scene.control.Label?>
 <?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Tooltip?>
 <?import javafx.scene.layout.ColumnConstraints?>
 <?import javafx.scene.layout.GridPane?>
 <?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.Pane?>
 <?import javafx.scene.layout.RowConstraints?>
-<?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
-<!-- Device & performance details (DESIGN-GUI.md §7): the Settings page's layout for the selected device. -->
+<!-- Device details (DESIGN-GUI.md §7): the selected device on one page. The charts take the free height. -->
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" styleClass="settings-page"
       fx:controller="com.flynnxchh.scrcpygui.ui.DeviceDetailsController">
     <HBox styleClass="card, settings-bar">
         <Button fx:id="detailsBack" text="Back" styleClass="btn-outline">
             <graphic><FontIcon iconLiteral="fth-arrow-left"/></graphic>
         </Button>
-        <VBox HBox.hgrow="ALWAYS" minWidth="0" alignment="CENTER_LEFT">
-            <Label fx:id="detailsTitle" styleClass="row-title"/>
-            <Label fx:id="detailsSubtitle" styleClass="row-subtitle"/>
-        </VBox>
+        <Label fx:id="detailsTitle" styleClass="row-title" minWidth="0"/>
+        <Pane HBox.hgrow="ALWAYS"/>
         <StatusText fx:id="detailsStatus"/>
     </HBox>
-    <HBox styleClass="settings-body" VBox.vgrow="ALWAYS">
-        <VBox styleClass="card, settings-nav">
-            <Button fx:id="navOverview" text="Overview" styleClass="settings-nav-item" maxWidth="Infinity">
-                <graphic><FontIcon iconLiteral="fth-smartphone"/></graphic>
-            </Button>
-            <Button fx:id="navFrames" text="Frames" styleClass="settings-nav-item" maxWidth="Infinity">
-                <graphic><FontIcon iconLiteral="fth-activity"/></graphic>
-            </Button>
-            <Button fx:id="navCpu" text="CPU" styleClass="settings-nav-item" maxWidth="Infinity">
-                <graphic><FontIcon iconLiteral="fth-cpu"/></graphic>
-            </Button>
-            <Button fx:id="navMemory" text="Memory" styleClass="settings-nav-item" maxWidth="Infinity">
-                <graphic><FontIcon iconLiteral="fth-layers"/></graphic>
-            </Button>
-            <Button fx:id="navNetwork" text="Network" styleClass="settings-nav-item" maxWidth="Infinity">
-                <graphic><FontIcon iconLiteral="fth-globe"/></graphic>
-            </Button>
-            <Button fx:id="navPower" text="Power" styleClass="settings-nav-item" maxWidth="Infinity">
-                <graphic><FontIcon iconLiteral="fth-battery"/></graphic>
-            </Button>
-        </VBox>
-        <ScrollPane fitToWidth="true" styleClass="edge-to-edge, clear-scroll" HBox.hgrow="ALWAYS">
-            <StackPane fx:id="detailsSections" alignment="TOP_LEFT">
-                <VBox fx:id="overviewCard" styleClass="card">
-                    <Label text="Overview" styleClass="card-title"/>
-                    <SuggestionBox fx:id="detailsSuggestion"/>
-                    <FactGrid fx:id="overviewFacts"/>
-                    <Button fx:id="detailsCopy" text="Copy serial" styleClass="btn-outline">
-                        <graphic><FontIcon iconLiteral="fth-copy"/></graphic>
-                    </Button>
-                </VBox>
-                <VBox fx:id="framesCard" styleClass="card">
-                    <Label text="Frames" styleClass="card-title"/>
-                    <Label fx:id="detailsFps" styleClass="perf-number"/>
-                    <FpsChart fx:id="detailsChart" prefHeight="150"/>
-                    <FactGrid fx:id="framesFacts"/>
-                    <Label fx:id="detailsCompare" wrapText="true" styleClass="field-hint"/>
-                </VBox>
-                <VBox fx:id="cpuCard" styleClass="card">
-                    <Label text="CPU" styleClass="card-title"/>
-                    <FactGrid fx:id="cpuFacts"/>
-                    <Label text="Percentages are shares of the whole CPU, all cores together."
-                           wrapText="true" styleClass="field-hint"/>
-                </VBox>
-                <VBox fx:id="memoryCard" styleClass="card">
-                    <Label text="Memory" styleClass="card-title"/>
-                    <GridPane fx:id="memoryBar" styleClass="memory-bar">
-                        <columnConstraints>
-                            <ColumnConstraints percentWidth="0"/>
-                            <ColumnConstraints percentWidth="50"/>
-                            <ColumnConstraints percentWidth="50"/>
-                        </columnConstraints>
-                        <rowConstraints><RowConstraints percentHeight="100"/></rowConstraints>
-                        <Region styleClass="memory-app"/>
-                        <Region styleClass="memory-other" GridPane.columnIndex="1"/>
-                        <Region styleClass="memory-free" GridPane.columnIndex="2"/>
-                    </GridPane>
-                    <HBox spacing="16">
-                        <Label text="App"><graphic><Region styleClass="legend, memory-app"/></graphic></Label>
-                        <Label text="System &amp; other"><graphic><Region styleClass="legend, memory-other"/></graphic></Label>
-                        <Label text="Available"><graphic><Region styleClass="legend, memory-free"/></graphic></Label>
+    <ScrollPane fitToWidth="true" fitToHeight="true" hbarPolicy="NEVER" styleClass="edge-to-edge, clear-scroll"
+                VBox.vgrow="ALWAYS">
+        <VBox styleClass="details-page">
+            <VBox styleClass="card">
+                <Label text="Overview" styleClass="card-title"/>
+                <SuggestionBox fx:id="detailsSuggestion"/>
+                <GridPane styleClass="details-facts">
+                    <columnConstraints>
+                        <ColumnConstraints percentWidth="25"/>
+                        <ColumnConstraints percentWidth="25"/>
+                        <ColumnConstraints percentWidth="25"/>
+                        <ColumnConstraints percentWidth="25"/>
+                    </columnConstraints>
+                    <VBox minWidth="0" GridPane.columnIndex="0" GridPane.rowIndex="0">
+                        <Label text="Model" styleClass="fact-label"/>
+                        <Label fx:id="detailsModel" styleClass="fact-value" wrapText="true"/>
+                    </VBox>
+                    <VBox minWidth="0" GridPane.columnIndex="1" GridPane.rowIndex="0">
+                        <Label text="Manufacturer" styleClass="fact-label"/>
+                        <Label fx:id="detailsManufacturer" styleClass="fact-value" wrapText="true"/>
+                    </VBox>
+                    <VBox minWidth="0" GridPane.columnIndex="2" GridPane.rowIndex="0">
+                        <Label text="Product" styleClass="fact-label"/>
+                        <Label fx:id="detailsProduct" styleClass="fact-value" wrapText="true"/>
+                    </VBox>
+                    <VBox minWidth="0" GridPane.columnIndex="3" GridPane.rowIndex="0">
+                        <Label text="Android" styleClass="fact-label"/>
+                        <Label fx:id="detailsAndroid" styleClass="fact-value" wrapText="true"/>
+                    </VBox>
+                    <VBox minWidth="0" GridPane.columnIndex="0" GridPane.rowIndex="1">
+                        <Label text="App on screen" styleClass="fact-label"/>
+                        <Label fx:id="detailsApp" styleClass="fact-value" wrapText="true"/>
+                    </VBox>
+                    <VBox minWidth="0" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                        <Label text="Connection" styleClass="fact-label"/>
+                        <Label fx:id="detailsConnection" styleClass="fact-value" wrapText="true"/>
+                    </VBox>
+                    <HBox spacing="8" alignment="CENTER_LEFT" GridPane.columnIndex="2" GridPane.rowIndex="1"
+                          GridPane.columnSpan="2">
+                        <VBox minWidth="0">
+                            <Label text="Serial" styleClass="fact-label"/>
+                            <Label fx:id="detailsSerial" styleClass="fact-value" wrapText="true"/>
+                        </VBox>
+                        <Button fx:id="detailsCopy" styleClass="btn-plain-icon" accessibleText="Copy serial">
+                            <graphic><FontIcon iconLiteral="fth-copy"/></graphic>
+                            <tooltip><Tooltip text="Copy serial"/></tooltip>
+                        </Button>
                     </HBox>
-                    <FactGrid fx:id="memoryFacts"/>
-                </VBox>
-                <VBox fx:id="networkCard" styleClass="card">
-                    <Label text="Network" styleClass="card-title"/>
-                    <FactGrid fx:id="networkFacts"/>
-                    <Label text="Speeds are for the whole phone, all apps together." wrapText="true" styleClass="field-hint"/>
-                    <Label fx:id="networkNote" text="Includes mirroring, because this phone is connected over Wi-Fi."
-                           wrapText="true" styleClass="field-hint"/>
-                </VBox>
-                <VBox fx:id="powerCard" styleClass="card">
-                    <Label text="Power" styleClass="card-title"/>
-                    <FactGrid fx:id="powerFacts"/>
-                    <Label text="The time left is an estimate from how fast the battery drained while mirroring."
-                           wrapText="true" styleClass="field-hint"/>
-                </VBox>
-                <VBox fx:id="detailsIdle" styleClass="hatched, empty-state" minHeight="200">
-                    <Label fx:id="detailsIdleText" styleClass="row-subtitle"/>
-                </VBox>
-            </StackPane>
-        </ScrollPane>
-    </HBox>
+                </GridPane>
+            </VBox>
+            <GridPane fx:id="detailsCharts" hgap="16" VBox.vgrow="ALWAYS">
+                    <columnConstraints>
+                        <ColumnConstraints percentWidth="33.33"/>
+                        <ColumnConstraints percentWidth="33.33"/>
+                        <ColumnConstraints percentWidth="33.34"/>
+                    </columnConstraints>
+                    <rowConstraints><RowConstraints vgrow="ALWAYS"/></rowConstraints>
+                    <VBox styleClass="card">
+                        <HBox styleClass="card-header">
+                            <Label text="Frames" styleClass="card-title"/>
+                            <Pane HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="detailsFps" styleClass="perf-number"/>
+                        </HBox>
+                        <FpsChart fx:id="detailsChart" minHeight="70" prefHeight="110" VBox.vgrow="ALWAYS"/>
+                        <FactGrid fx:id="framesFacts"/>
+                    </VBox>
+                    <VBox styleClass="card" GridPane.columnIndex="1">
+                        <HBox styleClass="card-header">
+                            <Label text="CPU" styleClass="card-title"/>
+                            <Pane HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="detailsCpu" styleClass="perf-number"/>
+                        </HBox>
+                        <SharePie fx:id="cpuPie" VBox.vgrow="ALWAYS"/>
+                        <FactGrid fx:id="cpuFacts"/>
+                    </VBox>
+                    <VBox styleClass="card" GridPane.columnIndex="2">
+                        <HBox styleClass="card-header">
+                            <Label text="Memory" styleClass="card-title"/>
+                            <Pane HBox.hgrow="ALWAYS"/>
+                            <Label fx:id="detailsMemory" styleClass="perf-number"/>
+                        </HBox>
+                        <SharePie fx:id="memoryPie" VBox.vgrow="ALWAYS"/>
+                        <FactGrid fx:id="memoryFacts"/>
+                    </VBox>
+            </GridPane>
+            <GridPane fx:id="detailsMore" hgap="16">
+                    <columnConstraints>
+                        <ColumnConstraints percentWidth="50"/>
+                        <ColumnConstraints percentWidth="50"/>
+                    </columnConstraints>
+                    <VBox styleClass="card">
+                        <Label text="Power" styleClass="card-title"/>
+                        <GridPane styleClass="details-facts">
+                            <columnConstraints>
+                                <ColumnConstraints percentWidth="33.33"/>
+                                <ColumnConstraints percentWidth="33.33"/>
+                                <ColumnConstraints percentWidth="33.34"/>
+                            </columnConstraints>
+                            <VBox minWidth="0" GridPane.columnIndex="0">
+                                <Label text="Battery" styleClass="fact-label"/>
+                                <Label fx:id="powerBattery" styleClass="fact-value" wrapText="true"/>
+                            </VBox>
+                            <VBox minWidth="0" GridPane.columnIndex="1">
+                                <Label text="Time left" styleClass="fact-label"/>
+                                <Label fx:id="powerTime" styleClass="fact-value" wrapText="true"/>
+                            </VBox>
+                            <VBox minWidth="0" GridPane.columnIndex="2">
+                                <Label text="Temperature" styleClass="fact-label"/>
+                                <Label fx:id="powerTemperature" styleClass="fact-value" wrapText="true"/>
+                            </VBox>
+                        </GridPane>
+                    </VBox>
+                    <VBox styleClass="card" GridPane.columnIndex="1">
+                        <Label text="Network" styleClass="card-title">
+                            <tooltip><Tooltip fx:id="networkTip"/></tooltip>
+                        </Label>
+                        <GridPane styleClass="details-facts">
+                            <columnConstraints>
+                                <ColumnConstraints percentWidth="33.33"/>
+                                <ColumnConstraints percentWidth="33.33"/>
+                                <ColumnConstraints percentWidth="33.34"/>
+                            </columnConstraints>
+                            <VBox minWidth="0" GridPane.columnIndex="0">
+                                <Label text="Connection" styleClass="fact-label"/>
+                                <Label fx:id="networkConnection" styleClass="fact-value" wrapText="true"/>
+                            </VBox>
+                            <VBox minWidth="0" GridPane.columnIndex="1">
+                                <Label text="Download" styleClass="fact-label"/>
+                                <Label fx:id="networkDown" styleClass="fact-value" wrapText="true"/>
+                            </VBox>
+                            <VBox minWidth="0" GridPane.columnIndex="2">
+                                <Label text="Upload" styleClass="fact-label"/>
+                                <Label fx:id="networkUp" styleClass="fact-value" wrapText="true"/>
+                            </VBox>
+                        </GridPane>
+                    </VBox>
+            </GridPane>
+            <VBox fx:id="detailsIdle" styleClass="hatched, empty-state" minHeight="200" VBox.vgrow="ALWAYS">
+                <Label fx:id="detailsIdleText" styleClass="row-subtitle"/>
+            </VBox>
+        </VBox>
+    </ScrollPane>
 </VBox>

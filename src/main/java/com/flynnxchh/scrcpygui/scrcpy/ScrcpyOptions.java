@@ -84,6 +84,13 @@ public record ScrcpyOptions(
                 .turnScreenOff(o.turnScreenOff).powerOffOnClose(o.powerOffOnClose).build();
     }
 
+    /** These options with the settings of {@code o} that all devices share: Input and Recording. */
+    public ScrcpyOptions withSharedOf(ScrcpyOptions o) {
+        return toBuilder().record(recordFile.orElse(null), o.recordFormat, o.recordWithoutWindow)
+                .keyboard(o.keyboard).mouse(o.mouse).gamepad(o.gamepad).textInput(o.textInput)
+                .clipboardAutosync(o.clipboardAutosync).legacyPaste(o.legacyPaste).build();
+    }
+
     public Builder toBuilder() {
         return new Builder(this);
     }

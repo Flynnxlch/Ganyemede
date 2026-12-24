@@ -150,6 +150,19 @@ class ComponentsTest {
     }
 
     @Test
+    void pie_isInProportion_andNeverDrawnWithoutValues() throws Exception {
+        fx(() -> {
+            SharePie p = new SharePie();
+            p.show(25, 25, 50);
+            assertEquals(java.util.List.of(90.0, 90.0, 180.0), p.angles());
+            p.show(0, 40, 60);
+            assertEquals(java.util.List.of(0.0, 144.0, 216.0), p.angles());
+            p.showMissing("Not available on this phone");
+            assertEquals(java.util.List.of(0.0, 0.0, 0.0), p.angles());
+        });
+    }
+
+    @Test
     void segmented_worksByKeyboard_andOneIsAlwaysSelected() throws Exception {
         fx(() -> {
             SegmentedControl c = new FXMLLoader().load(new ByteArrayInputStream(

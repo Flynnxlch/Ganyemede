@@ -27,6 +27,7 @@ public class SessionPanelController {
     @FXML private Label recording;
     @FXML private Label model;
     @FXML private Label android;
+    @FXML private Label app;
     @FXML private Label connection;
     @FXML private Label hint;
     @FXML private Label summary;
@@ -63,6 +64,11 @@ public class SessionPanelController {
         main.getStyleClass().add(s.showStop() ? "btn-danger-outline" : "btn-primary");
         DeviceRow.setPending(main, s.waiting());
         main.setDisable(!s.showStop() && !s.waiting() && !canStart);
+    }
+
+    /** The app on the phone's screen, known only while the performance monitor runs. */
+    void showApp(String name) {
+        app.setText(name);
     }
 
     /** @param elapsed e.g. {@code 01:05}; null when the device isn't recording */
@@ -102,7 +108,7 @@ public class SessionPanelController {
                 : String.format("%02d:%02d", t / 60, t % 60);
     }
 
-    private static String androidText(Device d) {
+    static String androidText(Device d) {
         OptionalInt sdk = d.sdkInt();
         if (d.androidRelease().isPresent()) {
             return d.androidRelease().get() + (sdk.isPresent() ? " · API " + sdk.getAsInt() : "");

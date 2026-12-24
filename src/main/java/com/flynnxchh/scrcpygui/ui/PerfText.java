@@ -31,6 +31,11 @@ final class PerfText {
         }
     }
 
+    /** The package on screen. */
+    static String app(PerfSnapshot s) {
+        return s.app().isEmpty() ? UNKNOWN : s.app();
+    }
+
     /** For a value that is missing: still being read, or blocked by the phone. */
     static String missing(PerfSnapshot s, Metric m) {
         return s.unavailable().contains(m) ? NOT_AVAILABLE : "Measuring…";

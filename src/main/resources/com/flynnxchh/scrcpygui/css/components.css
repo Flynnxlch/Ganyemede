@@ -632,11 +632,6 @@
     -fx-background-radius: 16 0 0 16, 15 0 0 15;
 }
 
-/* Settings → Input while Control device is off */
-.input-box.hatched {
-    -fx-padding: 12;
-}
-
 /* Log lines (Logs page) */
 .log-area.list-view {
     -color-cell-bg: transparent;
@@ -821,19 +816,20 @@
 .chart-line { -fx-text-fill: -color-accent-fg; }
 .chart-target { -fx-text-fill: -color-fg-muted; }
 
-.memory-bar {
-    -fx-hgap: 2;
-    -fx-min-height: 20;
-    -fx-max-height: 20;
-}
+/* Shares of CPU and memory: -fx-fill for the pie slices, -fx-background-color for the legend. */
+.share-app { -fx-fill: -color-accent-emphasis; -fx-background-color: -color-accent-emphasis; }
+.share-other { -fx-fill: -app-info; -fx-background-color: -app-info; }
+.share-free { -fx-fill: -color-neutral-muted; -fx-background-color: -color-neutral-muted; }
 
-.memory-app { -fx-background-color: -color-accent-emphasis; }
-.memory-other { -fx-background-color: -app-info; }
-.memory-free { -fx-background-color: -color-neutral-muted; }
+.pie-slice {
+    -fx-stroke: -color-bg-subtle;
+    -fx-stroke-width: 2;
+}
 
 .legend {
     -fx-min-width: 10;
     -fx-min-height: 10;
+    -fx-max-height: 10;
     -fx-background-radius: 3;
 }
 

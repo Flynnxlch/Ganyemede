@@ -59,8 +59,26 @@ class SettingsStoreTest {
         s.save("ABC", o, Preset.LOW_BANDWIDTH);
         SettingsStore.Saved back = s.load("ABC");
 
-        assertEquals(o.toBuilder().record(null, RecordFormat.MKV, true).build(), back.options());
+        assertEquals(o.withSharedOf(ScrcpyOptions.defaults()).toBuilder().record(null, ScrcpyOptions.defaults().recordFormat(),
+                false).build(), back.options(), "Input and Recording aren't per device");
         assertEquals(Preset.LOW_BANDWIDTH, back.preset());
+    }
+
+    @Test
+    void sharedSettings_areInTheAppConfig() throws IOException {
+        ScrcpyOptions o = new ScrcpyOptions.Builder()
+                .record(Path.of("x.mkv"), RecordFormat.MKV, true)
+                .keyboard(KeyboardMode.UHID).mouse(MouseMode.AOA)
+                .gamepad(GamepadMode.DISABLED).textInput(TextInputMode.RAW_KEY_EVENTS).clipboardAutosync(false)
+                .legacyPaste(true).build();
+        AppConfig c = new AppConfig(tmp);
+        c.shared(o);
+        c.save();
+        assertEquals(o.toBuilder().record(null, RecordFormat.MKV, true).build(), new AppConfig(tmp).load().shared());
+
+        Files.writeString(c.file(), "keyboard=otg\ngamepad=SDK\ntextInput=\nmouse=UHID\n", StandardCharsets.UTF_8);
+        assertEquals(ScrcpyOptions.defaults().toBuilder().mouse(MouseMode.UHID).build(),
+                new AppConfig(tmp).load().shared(), "a bad value falls back by itself");
     }
 
     @Test
@@ -85,7 +103,7 @@ class SettingsStoreTest {
     void corruptOrPartialFile_fallsBackPerField() throws IOException {
         SettingsStore s = new SettingsStore(tmp);
         Files.createDirectories(s.file("A").getParent());
-        Files.writeString(s.file("A"), "maxFps=abc\nvideoCodec=VP9\nmaxSize=720\npreset=NOPE\nkeyboard=otg\ngamepad=SDK\ntextInput=\n",
+        Files.writeString(s.file("A"), "maxFps=abc\nvideoCodec=VP9\nmaxSize=720\npreset=NOPE\nkeyboard=UHID\n",
                 StandardCharsets.UTF_8);
         Files.writeString(s.file("B"), "bad=\\u00zz\n", StandardCharsets.UTF_8); // malformed escape
 

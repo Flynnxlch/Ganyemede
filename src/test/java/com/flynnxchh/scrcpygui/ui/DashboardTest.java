@@ -287,34 +287,70 @@ class DashboardTest {
     }
 
     @Test
-    void inputSettings_followControlAndConnection_andAreSaved() throws Exception {
+    void sharedSettings_areSavedAtOnce_forEveryDevice() throws Exception {
         fx(() -> {
             select(0);
             ComboBox<KeyboardMode> keyboard = node("keyboard");
             TextField command = node("command");
-            assertTrue(keyboard.getItems().contains(KeyboardMode.AOA), "USB");
+            ((ComboBox<Integer>) node("resolution")).setValue(1600);
             keyboard.setValue(KeyboardMode.AOA);
             ((CheckBox) node("legacyPaste")).setSelected(true);
             assertTrue(((Label) node("keyboardHint")).isVisible());
+            assertTrue(((Label) node("aoaHint")).isVisible());
             assertTrue(command.getText().contains("--keyboard=aoa"), command.getText());
-            assertTrue(command.getText().contains("--legacy-paste"));
-            ((Button) node("apply")).fire();
-
-            ((ToggleButton) node("control")).fire();
-            assertTrue(((Node) node("inputBox")).isDisabled());
-            assertTrue(((Label) node("inputHint")).isVisible());
-            assertFalse(command.getText().contains("--keyboard"), command.getText());
-            assertEquals(KeyboardMode.AOA, store.load(A.serial()).options().keyboard(), "kept for later");
+            assertEquals(KeyboardMode.AOA, new AppConfig(dir).load().shared().keyboard());
+            assertEquals(0, store.load(A.serial()).options().maxSize(), "device edits still wait for Apply");
+            assertFalse(((Button) node("apply")).isDisabled());
 
             select(1);
-            assertFalse(keyboard.getItems().contains(KeyboardMode.AOA), "Wi-Fi");
-            assertTrue(((Label) node("aoaHint")).isVisible());
-            assertTrue(((Button) node("apply")).isDisabled(), "switching isn't an edit");
-            select(0);
             assertEquals(KeyboardMode.AOA, keyboard.getValue());
-            assertTrue(((Button) node("apply")).isDisabled());
+            assertTrue(command.getText().contains("--legacy-paste"));
+            assertFalse(command.getText().contains("--keyboard"), "Wi-Fi: " + command.getText());
+            assertTrue(((Button) node("apply")).isDisabled(), "a shared setting isn't an edit");
+
+            ((ComboBox<Integer>) node("resolution")).setValue(1280);
+            ((Button) node("reset")).fire();
+            assertEquals(KeyboardMode.AOA, keyboard.getValue(), "Reset is for the device only");
+            select(0);
+            ((ToggleButton) node("control")).fire();
+            assertFalse(command.getText().contains("--keyboard"), command.getText());
             return null;
         });
+    }
+
+    @Test
+    void deviceSettings_andSharedSettings_showTheirOwnSections() throws Exception {
+        fx(() -> {
+            Node page = node("deviceBar").getParent();
+            ((Button) rows().get(1).lookupAll(".btn-icon").stream().skip(1).findFirst().orElseThrow()).fire();
+            assertTrue(page.isVisible());
+            assertSections(true);
+            assertTrue(((Label) node("deviceLabel")).getText().contains(B.displayName()));
+            press(KeyCode.ESCAPE, false, false);
+            assertTrue(((Node) node("devicesPage")).isVisible());
+
+            ((Button) node("navSettings")).fire();
+            assertSections(false);
+            ((Button) node("navApp")).fire();
+            assertTrue(((Node) node("appCard")).isVisible());
+            press(KeyCode.ESCAPE, false, false);
+            assertTrue(page.isVisible(), "a page of the sidebar");
+            ((Button) node("navDevices")).fire();
+            ((Hyperlink) node("more")).fire();
+            assertSections(true);
+            ((Button) node("settingsBack")).fire();
+            assertFalse(page.isVisible());
+            return null;
+        });
+    }
+
+    private void assertSections(boolean device) {
+        for (String id : List.of("deviceBar", "navVideo", "navAudio", "navWindow", "videoCard")) {
+            assertEquals(device, ((Node) node(id)).isVisible(), id);
+        }
+        for (String id : List.of("navInput", "navRecording", "navApp", "inputCard")) {
+            assertEquals(!device, ((Node) node(id)).isVisible(), id);
+        }
     }
 
     @Test
@@ -412,6 +448,11 @@ class DashboardTest {
         fx(() -> {
             assertTrue(((Node) node("perfLive")).isVisible());
             assertEquals("—", ((Label) node("perfCpu")).getText(), "blocked, never 0");
+            ((Hyperlink) node("perfDetails")).fire();
+            assertTrue(((Node) node("detailsCharts")).isVisible());
+            assertEquals("84%", ((Label) node("powerBattery")).getText());
+            assertEquals("—", ((Label) node("detailsCpu")).getText(), "blocked, never 0");
+            ((Button) node("detailsBack")).fire();
             select(1);
             assertTrue(((Node) node("perfIdle")).isVisible(), "the other phone isn't mirroring");
             select(0);
@@ -453,14 +494,14 @@ class DashboardTest {
         }
         fx(() -> {
             assertTrue(box.isVisible());
-            ((ComboBox<KeyboardMode>) node("keyboard")).setValue(KeyboardMode.UHID);
+            ((CheckBox) node("fullscreen")).setSelected(true);
             box.applyButton().fire();
             var saved = store.load(A.serial());
             assertEquals(Preset.LOW_BANDWIDTH, saved.preset());
             assertEquals(1024, saved.options().maxSize());
             assertTrue(saved.options().turnScreenOff());
-            assertEquals(KeyboardMode.AUTOMATIC, saved.options().keyboard(), "still waiting for Apply");
-            assertEquals(KeyboardMode.UHID, ((ComboBox<KeyboardMode>) node("keyboard")).getValue());
+            assertFalse(saved.options().fullscreen(), "still waiting for Apply");
+            assertTrue(((CheckBox) node("fullscreen")).isSelected());
             assertFalse(((Button) node("apply")).isDisabled());
             assertFalse(box.isVisible());
             return null;
@@ -479,15 +520,15 @@ class DashboardTest {
             assertFalse(page.isVisible(), "a button in the row");
             doubleClick(rows().get(0));
             assertTrue(page.isVisible());
-            assertEquals(A.serial(), ((FactGrid) node("overviewFacts")).value("Serial"));
-            ((Button) node("navFrames")).fire();
+            assertEquals(A.serial(), ((Label) node("detailsSerial")).getText());
             assertTrue(((Node) node("detailsIdle")).isVisible(), "not mirroring");
+            assertFalse(((Node) node("detailsCharts")).isVisible());
             press(KeyCode.ESCAPE, false, false);
             assertFalse(page.isVisible());
             assertTrue(((Node) node("devicesPage")).isVisible());
 
             ((Hyperlink) node("perfDetails")).fire();
-            assertTrue(((Node) node("overviewCard")).isVisible());
+            assertTrue(page.isVisible());
             main.showDevices(List.of(B));
             assertFalse(page.isVisible(), "its phone is gone");
             return null;

@@ -17,7 +17,6 @@ import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.VideoCodec;
 import com.flynnxchh.scrcpygui.scrcpy.ScrcpyOptions.VideoSource;
 import com.flynnxchh.scrcpygui.settings.Preset;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,7 +52,8 @@ import javafx.util.StringConverter;
  * Wiring for settings.fxml: controls ⇄ {@link ScrcpyOptions} (CLAUDE.md §10). Holds no device logic; MainController
  * loads a device's saved options with {@link #load} and listens to {@link #optionsProperty()}. The dashboard's stream
  * card shows some of the same controls through {@link #mirror}, and the quick actions card the Behaviour toggles
- * through {@link #mirrorBehaviour}. The page shows one section at a time, picked in its side list.
+ * through {@link #mirrorBehaviour}. The page is either a device's settings or the shared ones ({@link #open}), one
+ * section at a time, picked in its side list.
  */
 public class SettingsPanelController {
 
@@ -61,6 +61,8 @@ public class SettingsPanelController {
     private static final int CUSTOM_QUALITY = -1;
     private static final PseudoClass ACTIVE = PseudoClass.getPseudoClass("active");
 
+    @FXML private HBox deviceBar;
+    @FXML private Button settingsBack;
     @FXML private Label deviceLabel;
     @FXML private Button navVideo;
     @FXML private Button navAudio;
@@ -125,14 +127,11 @@ public class SettingsPanelController {
     private List<ToggleButton> behaviourViews = List.of();
     @FXML private ComboBox<RecordFormat> recordFormat;
     @FXML private CheckBox recordWithoutWindow;
-    @FXML private Label recordHint;
     @FXML private Button toolPaths;
     @FXML private Button saveFolders;
     @FXML private ToggleSwitch darkTheme;
     @FXML private ToggleSwitch reducedMotion;
     @FXML private ToggleSwitch perfMonitor;
-    @FXML private VBox inputBox;
-    @FXML private Label inputHint;
     @FXML private ComboBox<KeyboardMode> keyboard;
     @FXML private Label keyboardHint;
     @FXML private ComboBox<MouseMode> mouse;
@@ -148,11 +147,10 @@ public class SettingsPanelController {
     private ScrcpyOptions base = ScrcpyOptions.defaults();
     private DeviceCapabilities caps = DeviceCapabilities.EMPTY;
     private OptionalInt sdk = OptionalInt.empty();
-    private boolean wifi;
     private boolean loading; // guard: programmatic changes must not count as user edits (no listener loops)
     private Runnable onEdited = () -> { };
+    private Runnable onShared = () -> { };
     private Preset committedPreset;
-    private boolean recordArmed;
 
     @FXML
     private void initialize() {
@@ -206,6 +204,9 @@ public class SettingsPanelController {
             case FLAC -> "FLAC";
             case RAW -> "Raw";
         }));
+        keyboard.getItems().setAll(KeyboardMode.values());
+        mouse.getItems().setAll(MouseMode.values());
+        gamepad.getItems().setAll(GamepadMode.values());
         keyboard.setConverter(labels(m -> inputMode(m.name(), "keyboard")));
         mouse.setConverter(labels(m -> inputMode(m.name(), "mouse")));
         gamepad.setConverter(labels(m -> inputMode(m.name(), "gamepad")));
@@ -240,10 +241,19 @@ public class SettingsPanelController {
                 alwaysOnTop.selectedProperty(), fullscreen.selectedProperty(), borderless.selectedProperty(),
                 customPosition.selectedProperty(), windowX.valueProperty(), windowY.valueProperty(),
                 windowWidth.valueProperty(), windowHeight.valueProperty(), cameraFacing.valueProperty(), cameraSize.valueProperty(),
-                cameraFps.valueProperty(), recordFormat.valueProperty(), recordWithoutWindow.selectedProperty(),
-                keyboard.valueProperty(), mouse.valueProperty(), gamepad.valueProperty(), textInput.valueProperty(),
-                clipboardAutosync.selectedProperty(), legacyPaste.selectedProperty());
+                cameraFps.valueProperty());
         edits.forEach(v -> v.addListener((o, a, b) -> userEdit()));
+        List<ObservableValue<?>> sharedEdits = List.of(recordFormat.valueProperty(),
+                recordWithoutWindow.selectedProperty(), keyboard.valueProperty(), mouse.valueProperty(),
+                gamepad.valueProperty(), textInput.valueProperty(), clipboardAutosync.selectedProperty(),
+                legacyPaste.selectedProperty());
+        sharedEdits.forEach(v -> v.addListener((o, a, b) -> {
+            if (!loading) {
+                updateEnabled();
+                options.set(read());
+                onShared.run();
+            }
+        }));
         reset.setOnAction(e -> {
             load(ScrcpyOptions.defaults(), Preset.CUSTOM);
             onEdited.run();
@@ -266,8 +276,31 @@ public class SettingsPanelController {
             p.setManaged(shown); // the page is as tall as the section shown, not the tallest one
             n.pseudoClassStateChanged(ACTIVE, shown);
         })));
-        navVideo.fire();
+        open(true);
+        loadShared(ScrcpyOptions.defaults());
         load(ScrcpyOptions.defaults(), Preset.CUSTOM);
+    }
+
+    /** The page has two uses: one device's own settings (with Back and Apply), or the ones all devices share. */
+    void open(boolean device) {
+        show(deviceBar, device);
+        List.of(navVideo, navAudio, navWindow).forEach(b -> show(b, device));
+        List.of(navInput, navRecording, navApp).forEach(b -> show(b, !device));
+        (device ? navVideo : navInput).fire();
+    }
+
+    /** The page is on one device's settings, not the shared ones. */
+    boolean forDevice() {
+        return deviceBar.isVisible();
+    }
+
+    void setOnBack(Runnable r) {
+        settingsBack.setOnAction(e -> r.run());
+    }
+
+    /** Fires after an Input or Recording setting changed. They're saved at once, without Apply. */
+    void setOnShared(Runnable r) {
+        onShared = r;
     }
 
     /** Makes the given controls a second view of this panel's: same choices, value and disabled state, both ways. */
@@ -310,7 +343,6 @@ public class SettingsPanelController {
         for (ToggleButton b : behaviourViews) {
             b.setOnAction(e -> {
                 options.set(read());
-                updateEnabled(); // Control device decides whether the Input card is usable
                 r.run();
             });
         }
@@ -384,17 +416,27 @@ public class SettingsPanelController {
         return options.getReadOnlyProperty();
     }
 
-    /** Record is turned on in the device card: the record options apply to the next launch. */
-    void setRecordArmed(boolean armed) {
-        recordArmed = armed;
-        updateEnabled();
-    }
-
     Preset preset() {
         return preset.getValue();
     }
 
-    /** Shows {@code o} in the controls without counting it as an edit. */
+    /** Shows the Input and Recording settings of {@code o} without counting it as an edit. */
+    void loadShared(ScrcpyOptions o) {
+        quietly(() -> {
+            recordFormat.setValue(o.recordFormat());
+            recordWithoutWindow.setSelected(o.recordWithoutWindow());
+            keyboard.setValue(o.keyboard());
+            mouse.setValue(o.mouse());
+            gamepad.setValue(o.gamepad());
+            textInput.setValue(o.textInput());
+            clipboardAutosync.setSelected(o.clipboardAutosync());
+            legacyPaste.setSelected(o.legacyPaste());
+        });
+        updateEnabled();
+        options.set(read());
+    }
+
+    /** Shows a device's settings {@code o} without counting it as an edit. Input and Recording stay as they are. */
     void load(ScrcpyOptions o, Preset p) {
         loading = true;
         try {
@@ -412,18 +454,12 @@ public class SettingsPanelController {
             cameraFacing.setValue(o.cameraFacing());
             fillCameraSizes(o.cameraSize().orElse(AUTOMATIC));
             select(cameraFps, o.cameraFps());
-            recordFormat.setValue(o.recordFormat());
-            recordWithoutWindow.setSelected(o.recordWithoutWindow());
             orientation.setValue(o.orientation());
             orientationLock.setSelected(o.orientationLock());
             audio.setSelected(o.audioEnabled());
             audioSource.setValue(o.audioSource());
             audioCodec.setValue(o.audioCodec());
             select(audioBitRate, o.audioBitRateK());
-            fillInputModes(o.keyboard(), o.mouse(), o.gamepad());
-            textInput.setValue(o.textInput());
-            clipboardAutosync.setSelected(o.clipboardAutosync());
-            legacyPaste.setSelected(o.legacyPaste());
             alwaysOnTop.setSelected(o.alwaysOnTop());
             fullscreen.setSelected(o.fullscreen());
             borderless.setSelected(o.borderless());
@@ -446,23 +482,21 @@ public class SettingsPanelController {
     }
 
     /**
-     * Device lists, Android version and connection of the selected device. Doesn't count as an edit, so the saved file only
+     * Device lists and Android version of the selected device. Doesn't count as an edit, so the saved file only
      * changes when the user does something. Skipped when nothing changed, so an open dropdown isn't disturbed.
      */
     void setCapabilities(DeviceCapabilities c, Device d) {
-        if (c.equals(caps) && d.sdkInt().equals(sdk) && d.wifi() == wifi) {
+        if (c.equals(caps) && d.sdkInt().equals(sdk)) {
             return;
         }
         caps = c;
         sdk = d.sdkInt();
-        wifi = d.wifi();
         loading = true;
         try {
             fillEncoders(currentEncoder());
             fillSources(source.getValue());
             fillDisplays(display.getValue() == null ? 0 : display.getValue());
             fillCameraSizes(currentCameraSize());
-            fillInputModes(keyboard.getValue(), mouse.getValue(), gamepad.getValue());
         } finally {
             loading = false;
         }
@@ -574,19 +608,10 @@ public class SettingsPanelController {
         resolution.setDisable(sizeWins);
         resolutionHint.setVisible(sizeWins);
         resolutionHint.setManaged(sizeWins);
-        recordWithoutWindow.setDisable(!recordArmed);
-        recordHint.setVisible(!recordArmed);
-        recordHint.setManaged(!recordArmed);
-        boolean controlOn = control.get();
-        inputBox.setDisable(!controlOn);
-        inputBox.getStyleClass().remove("hatched");
-        if (!controlOn) {
-            inputBox.getStyleClass().add("hatched");
-        }
-        show(inputHint, !controlOn);
         show(keyboardHint, keyboard.getValue() == KeyboardMode.UHID || keyboard.getValue() == KeyboardMode.AOA);
         show(mouseHint, mouse.getValue() == MouseMode.UHID || mouse.getValue() == MouseMode.AOA);
-        show(aoaHint, wifi);
+        show(aoaHint, keyboard.getValue() == KeyboardMode.AOA || mouse.getValue() == MouseMode.AOA
+                || gamepad.getValue() == GamepadMode.AOA);
         boolean audioOk = DeviceCapabilities.audioAllowed(sdk);
         // Tooltips don't show on disabled controls in JavaFX, so the reason is a visible hint instead.
         audioHint.setVisible(!audioOk);
@@ -664,19 +689,6 @@ public class SettingsPanelController {
         display.setValue(ids.contains(wanted) ? wanted : 0);
     }
 
-    /** Every mode, without the USB-only (AOA) ones for a phone on Wi-Fi. Keeps the given values if still offered. */
-    private void fillInputModes(KeyboardMode k, MouseMode m, GamepadMode g) {
-        fillModes(keyboard, KeyboardMode.values(), k);
-        fillModes(mouse, MouseMode.values(), m);
-        fillModes(gamepad, GamepadMode.values(), g);
-    }
-
-    private <E extends Enum<E>> void fillModes(ComboBox<E> box, E[] all, E wanted) {
-        List<E> items = Arrays.stream(all).filter(v -> !wifi || !v.name().equals("AOA")).toList();
-        box.getItems().setAll(items);
-        box.setValue(items.contains(wanted) ? wanted : all[0]); // the first is AUTOMATIC
-    }
-
     private static String inputMode(String mode, String device) {
         return switch (mode) {
             case "SDK" -> "Android API";
@@ -687,9 +699,9 @@ public class SettingsPanelController {
         };
     }
 
-    private static void show(Label hint, boolean visible) {
-        hint.setVisible(visible);
-        hint.setManaged(visible);
+    private static void show(Node n, boolean visible) {
+        n.setVisible(visible);
+        n.setManaged(visible);
     }
 
     /** Runs {@code r} with the guard on, unless a load is already in progress (then it isn't needed). */

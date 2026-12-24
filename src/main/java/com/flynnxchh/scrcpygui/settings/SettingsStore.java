@@ -26,7 +26,8 @@ import java.util.function.Function;
 
 /**
  * Last-used settings per device serial (CLAUDE.md §10), one {@code devices/<hex>.properties} file each, under the
- * same folder as {@link AppConfig}. Never throws on read: a bad value falls back to that field's default.
+ * same folder as {@link AppConfig}. Input and Recording are shared by all devices, so they're in the AppConfig file.
+ * Never throws on read: a bad value falls back to that field's default.
  */
 public final class SettingsStore {
 
@@ -55,7 +56,7 @@ public final class SettingsStore {
         return dir.resolve(fileName(serial));
     }
 
-    /** The saved settings, or {@link Saved#DEFAULTS} when there's no file or it can't be read. */
+    /** The saved settings (the shared ones at their defaults), or {@link Saved#DEFAULTS} when there's no file or it can't be read. */
     public Saved load(String serial) {
         Path f = file(serial);
         if (!Files.exists(f)) {
@@ -95,15 +96,7 @@ public final class SettingsStore {
                 .windowSize(num(p, "windowWidth", d.windowWidth()), num(p, "windowHeight", d.windowHeight()))
                 .cameraFacing(get(p, "cameraFacing", CameraFacing::valueOf, null))
                 .cameraSize(p.getProperty("cameraSize"))
-                .cameraFps(num(p, "cameraFps", d.cameraFps()))
-                .record(null, get(p, "recordFormat", RecordFormat::valueOf, d.recordFormat()),
-                        bool(p, "recordWithoutWindow", d.recordWithoutWindow()))
-                .keyboard(get(p, "keyboard", KeyboardMode::valueOf, d.keyboard()))
-                .mouse(get(p, "mouse", MouseMode::valueOf, d.mouse()))
-                .gamepad(get(p, "gamepad", GamepadMode::valueOf, d.gamepad()))
-                .textInput(get(p, "textInput", TextInputMode::valueOf, d.textInput()))
-                .clipboardAutosync(bool(p, "clipboardAutosync", d.clipboardAutosync()))
-                .legacyPaste(bool(p, "legacyPaste", d.legacyPaste()));
+                .cameraFps(num(p, "cameraFps", d.cameraFps()));
         return new Saved(b.build(), get(p, "preset", Preset::valueOf, Preset.CUSTOM));
     }
 
@@ -140,14 +133,6 @@ public final class SettingsStore {
         o.cameraFacing().ifPresent(v -> p.setProperty("cameraFacing", v.name()));
         o.cameraSize().ifPresent(v -> p.setProperty("cameraSize", v));
         p.setProperty("cameraFps", Integer.toString(o.cameraFps()));
-        p.setProperty("recordFormat", o.recordFormat().name());
-        p.setProperty("recordWithoutWindow", Boolean.toString(o.recordWithoutWindow()));
-        p.setProperty("keyboard", o.keyboard().name());
-        p.setProperty("mouse", o.mouse().name());
-        p.setProperty("gamepad", o.gamepad().name());
-        p.setProperty("textInput", o.textInput().name());
-        p.setProperty("clipboardAutosync", Boolean.toString(o.clipboardAutosync()));
-        p.setProperty("legacyPaste", Boolean.toString(o.legacyPaste()));
         Path f = file(serial);
         try {
             Files.createDirectories(dir);
@@ -157,6 +142,31 @@ public final class SettingsStore {
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot save " + f, e);
         }
+    }
+
+    /** The settings all devices share, everything else at its default. */
+    static ScrcpyOptions readShared(Properties p) {
+        ScrcpyOptions d = ScrcpyOptions.defaults();
+        return d.toBuilder()
+                .record(null, get(p, "recordFormat", RecordFormat::valueOf, d.recordFormat()),
+                        bool(p, "recordWithoutWindow", d.recordWithoutWindow()))
+                .keyboard(get(p, "keyboard", KeyboardMode::valueOf, d.keyboard()))
+                .mouse(get(p, "mouse", MouseMode::valueOf, d.mouse()))
+                .gamepad(get(p, "gamepad", GamepadMode::valueOf, d.gamepad()))
+                .textInput(get(p, "textInput", TextInputMode::valueOf, d.textInput()))
+                .clipboardAutosync(bool(p, "clipboardAutosync", d.clipboardAutosync()))
+                .legacyPaste(bool(p, "legacyPaste", d.legacyPaste())).build();
+    }
+
+    static void writeShared(Properties p, ScrcpyOptions o) {
+        p.setProperty("recordFormat", o.recordFormat().name());
+        p.setProperty("recordWithoutWindow", Boolean.toString(o.recordWithoutWindow()));
+        p.setProperty("keyboard", o.keyboard().name());
+        p.setProperty("mouse", o.mouse().name());
+        p.setProperty("gamepad", o.gamepad().name());
+        p.setProperty("textInput", o.textInput().name());
+        p.setProperty("clipboardAutosync", Boolean.toString(o.clipboardAutosync()));
+        p.setProperty("legacyPaste", Boolean.toString(o.legacyPaste()));
     }
 
     private static <T> T get(Properties p, String key, Function<String, T> parse, T fallback) {

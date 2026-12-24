@@ -173,18 +173,23 @@ public class MainController {
             libraryController.reload();
         });
         navLogs.setOnAction(e -> showPage(navLogs, logPanel));
-        navSettings.setOnAction(e -> showPage(navSettings, settings));
+        navSettings.setOnAction(e -> {
+            settingsController.open(false);
+            showPage(navSettings, settings);
+        });
         logPanel.unseenProblemsProperty().addListener((o, a, unseen) -> alert(navLogs, unseen));
         search.textProperty().addListener((o, a, text) -> devicesController.setQuery(text));
 
-        devicesController.init(new DeviceRow.Actions(selecting(this::startOrStop), selecting(d -> navSettings.fire()),
+        devicesController.init(new DeviceRow.Actions(selecting(this::startOrStop), selecting(d -> openDeviceSettings()),
                 this::moreActions), this::statusOf, this::canStart, this::openDetails);
         devicesController.selected().addListener((o, old, now) -> refresh());
         selectedController.init(onSelected(this::startOrStop));
         quickController.init(key -> onSelected(d -> sendKey(d, key)).run(), onSelected(this::takeScreenshot),
                 armed -> onSelected(d -> arm(d, armed)).run(), settingsController);
         settingsController.setOnCopyCommand(onSelected(this::copyCommand));
-        streamController.init(settingsController, navSettings::fire);
+        streamController.init(settingsController, this::openDeviceSettings);
+        settingsController.setOnBack(navDevices::fire);
+        settingsController.setOnShared(this::saveShared);
         performanceController.init(this::openDetails, navLogs::fire, this::applySuggestion, this::dismissSuggestion);
         detailsController.init(navDevices::fire, onSelected(d -> copy(d.serial(), "Serial copied")),
                 this::applySuggestion, this::dismissSuggestion);
@@ -206,6 +211,8 @@ public class MainController {
         store = settingsStore;
         config = appConfig;
         libraryController.init(config, logPanel);
+        settingsController.loadShared(config.shared());
+        applied = withShared(applied);
         settingsController.setAppActions(dialogs::showToolPaths,
                 () -> dialogs.showSaveFolders(this::mediaFoldersChanged), dark -> {
                     if (dark != (config.theme() == Theme.DARK)) {
@@ -328,7 +335,8 @@ public class MainController {
     }
 
     private void onShortcut(KeyEvent e) {
-        if (e.getCode() == KeyCode.ESCAPE && details.isVisible()) {
+        if (e.getCode() == KeyCode.ESCAPE && (details.isVisible()
+                || settings.isVisible() && settingsController.forDevice())) {
             e.consume();
             navDevices.fire();
             return;
@@ -429,7 +437,6 @@ public class MainController {
         settingsController.setDeviceName(d == null ? null : d.displayName());
         settingsController.setRefreshCapabilitiesEnabled(d != null && canStart(d) && capabilities != null);
         boolean armed = d != null && recordArmed.contains(d.serial());
-        settingsController.setRecordArmed(armed);
         if (d == null) {
             selectedController.showNone();
             quickController.update(false, false, false, false);
@@ -443,7 +450,7 @@ public class MainController {
             quickController.update(canAdb(d), shooting, armed, !busy(d));
             quickController.setBehaviourLock(s.waiting(), busy(d) && armed);
             settingsController.showCommand(command(d));
-            detailsController.showDevice(d, s);
+            detailsController.showDevice(d);
         }
         if (d == null && details.isVisible()) {
             navDevices.fire(); // the phone whose details were open is gone
@@ -453,10 +460,17 @@ public class MainController {
         showTimes();
     }
 
+    /** Video, Audio and Window of the selected device; the sidebar's Settings has what all devices share. */
+    private void openDeviceSettings() {
+        settingsController.open(true);
+        showPage(navDevices, settings);
+    }
+
     /** The details page of the selected device, reached from the dashboard. */
     private void openDetails() {
         if (devicesController.selected().get() != null) {
             showPage(navDevices, details);
+            showPerformance(); // it isn't kept up to date while hidden
             detailsController.opened();
         }
     }
@@ -512,13 +526,15 @@ public class MainController {
                     : d != null && watched.containsKey(d.serial()) ? "Measuring…"
                     : "Start mirroring to see performance";
             performanceController.showIdle(d, message, s);
-            detailsController.showIdle(message, s);
+            detailsController.showIdle(message);
+            selectedController.showApp(PerfText.UNKNOWN);
             return;
         }
         SuggestionBox.Shown suggestion = suggestion(d).map(x -> new SuggestionBox.Shown(x,
                 !x.applyTo(applied.options()).equals(applied.options()),
                 launcher.recording(d.serial()).isPresent())).orElse(null);
         performanceController.show(d, s, suggestion);
+        selectedController.showApp(PerfText.app(s));
         if (details.isVisible()) {
             detailsController.showLive(d, s, suggestion);
         }
@@ -848,7 +864,7 @@ public class MainController {
             }
             if (switching) {
                 loadedSerial = serial;
-                applied = serial == null ? SettingsStore.Saved.DEFAULTS : store.load(serial);
+                applied = withShared(serial == null ? SettingsStore.Saved.DEFAULTS : store.load(serial));
                 SettingsStore.Saved show = serial == null ? applied
                         : Objects.requireNonNullElse(unapplied.remove(serial), applied);
                 settingsController.load(show.options(), show.preset());
@@ -885,6 +901,23 @@ public class MainController {
                 fetching.remove(d.serial());
             }
         });
+    }
+
+    /** Device settings as loaded, plus the Input and Recording settings in use for every device. */
+    private SettingsStore.Saved withShared(SettingsStore.Saved s) {
+        return new SettingsStore.Saved(s.options().withSharedOf(settingsController.optionsProperty().get()), s.preset());
+    }
+
+    /** An Input or Recording setting changed: kept for all devices at once. A running mirror isn't restarted. */
+    private void saveShared() {
+        config.shared(settingsController.optionsProperty().get());
+        applied = withShared(applied); // not an edit that waits for Apply
+        try {
+            config.save();
+        } catch (UncheckedIOException e) {
+            logPanel.warn("Settings could not be saved: " + e.getMessage());
+        }
+        refresh();
     }
 
     /** What the panel shows right now. */

@@ -182,6 +182,24 @@
     -fx-font-size: 18px;
 }
 
+/* Device details */
+.details-page {
+    -fx-spacing: 16;
+}
+
+.details-facts {
+    -fx-hgap: 16;
+    -fx-vgap: 12;
+}
+
+.app-canvas:compact .card.settings-bar {
+    -fx-padding: 8 16 8 16;
+}
+
+.app-canvas:compact .details-page {
+    -fx-spacing: 12;
+}
+
 /* Performance card */
 .perf-live {
     -fx-spacing: 8;

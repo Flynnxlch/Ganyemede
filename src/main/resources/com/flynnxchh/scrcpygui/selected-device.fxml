@@ -40,8 +40,10 @@
                     <Label fx:id="model" styleClass="fact-value" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
                     <Label text="Android" styleClass="fact-label" GridPane.rowIndex="1"/>
                     <Label fx:id="android" styleClass="fact-value" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
-                    <Label text="Connection" styleClass="fact-label" GridPane.rowIndex="2"/>
-                    <Label fx:id="connection" styleClass="fact-value" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+                    <Label text="App on screen" styleClass="fact-label" GridPane.rowIndex="2"/>
+                    <Label fx:id="app" text="—" styleClass="fact-value" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+                    <Label text="Connection" styleClass="fact-label" GridPane.rowIndex="3"/>
+                    <Label fx:id="connection" styleClass="fact-value" GridPane.columnIndex="1" GridPane.rowIndex="3"/>
                 </GridPane>
             </VBox>
         </ScrollPane>

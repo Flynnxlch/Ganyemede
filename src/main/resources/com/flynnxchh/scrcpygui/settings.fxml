@@ -16,13 +16,16 @@
 <?import org.kordamp.ikonli.javafx.FontIcon?>
 
 <!--
-  The Settings page (CLAUDE.md §10): a fixed bar with the preset and Apply, then a list of sections on the left and the
-  chosen section on the right. The Behaviour buttons are in the Quick actions card on the Devices page.
+  One page, two uses (CLAUDE.md §10). A device's settings: a bar with Back, the preset and Apply, then Video, Audio and
+  Window. The sidebar's Settings, shared by all devices: Input, Recording and App, without the bar. The Behaviour buttons are in the Quick actions card on the Devices page.
 -->
 <VBox xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" styleClass="settings-page"
       fx:controller="com.flynnxchh.scrcpygui.ui.SettingsPanelController">
 
-    <HBox styleClass="card, settings-bar">
+    <HBox fx:id="deviceBar" styleClass="card, settings-bar">
+        <Button fx:id="settingsBack" text="Back" styleClass="btn-outline">
+            <graphic><FontIcon iconLiteral="fth-arrow-left"/></graphic>
+        </Button>
         <VBox HBox.hgrow="ALWAYS" minWidth="0" alignment="CENTER_LEFT">
             <Label fx:id="deviceLabel" styleClass="row-title"/>
             <Label fx:id="pendingHint" text="Unsaved changes. Press Apply to keep them." visible="false" managed="false"
@@ -158,9 +161,8 @@
 
             <VBox fx:id="inputCard" styleClass="card, settings-section" spacing="10">
                 <Label text="Input" styleClass="card-title"/>
-                <Label fx:id="inputHint" text="Control device is off, so no keyboard, mouse or gamepad input reaches the phone." wrapText="true" visible="false" managed="false"
-                               styleClass="field-hint"/>
-                <VBox fx:id="inputBox" styleClass="input-box" spacing="10">
+                <Label text="For all devices, from the next start." wrapText="true" styleClass="field-hint"/>
+                <VBox spacing="10">
                     <VBox styleClass="field">
                         <Label text="Keyboard" labelFor="$keyboard"/>
                         <ComboBox fx:id="keyboard" maxWidth="Infinity" accessibleText="Keyboard"/>
@@ -176,7 +178,7 @@
                     <VBox styleClass="field">
                         <Label text="Gamepad" labelFor="$gamepad"/>
                         <ComboBox fx:id="gamepad" maxWidth="Infinity" accessibleText="Gamepad"/>
-                        <Label fx:id="aoaHint" text="The USB (AOA) choices need a USB cable, so they are left out for this Wi-Fi phone." wrapText="true" visible="false" managed="false"
+                        <Label fx:id="aoaHint" text="The USB (AOA) choices need a USB cable. Phones on Wi-Fi use Automatic instead." wrapText="true" visible="false" managed="false"
                                styleClass="field-hint"/>
                     </VBox>
                     <VBox styleClass="field">
@@ -234,6 +236,7 @@
         </VBox>
         <VBox fx:id="recordingCard" styleClass="card, settings-section" spacing="10">
         <Label text="Recording" styleClass="card-title"/>
+        <Label text="For all devices, from the next start." wrapText="true" styleClass="field-hint"/>
         <VBox styleClass="field">
             <Label text="Format" labelFor="$recordFormat"/>
             <ComboBox fx:id="recordFormat" maxWidth="Infinity" accessibleText="Recording format"/>
@@ -241,8 +244,6 @@
         <CheckBox fx:id="recordWithoutWindow" text="Record without window">
             <tooltip><Tooltip text="Records in the background: no mirror window and no sound on the PC. Use MKV: with no window, Stop has to end scrcpy by force, and an MP4 cut off that way may not play."/></tooltip>
         </CheckBox>
-        <Label fx:id="recordHint" text="Turn on Record under Quick actions to record without a window." wrapText="true"
-               styleClass="field-hint"/>
         </VBox>
         <VBox fx:id="appCard" styleClass="card, settings-section" spacing="10">
             <Label text="App" styleClass="card-title"/>
