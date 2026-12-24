@@ -16,7 +16,7 @@
 ---
 
 > [!NOTE]
-> **scrcpy GUI is an independent desktop launcher** for the official [scrcpy](https://github.com/Genymobile/scrcpy). It does **not** include scrcpy inside the download — you drop the official scrcpy release into the `Drop/` folder once, and the app takes care of everything else. Video goes directly from your phone to scrcpy's own window, so performance stays at scrcpy's full speed.
+> **Ganyemede is an independent desktop launcher** for the official [scrcpy](https://github.com/Genymobile/scrcpy). It does **not** include scrcpy inside the download — you drop the official scrcpy release into the `Drop/` folder once, and the app takes care of everything else. Video goes directly from your phone to scrcpy's own window, so performance stays at scrcpy's full speed.
 
 ## 🗺️ Quick Navigation
 
@@ -38,7 +38,7 @@
 
 ```mermaid
 flowchart LR
-    A["📱 Android Phone<br/>(USB or Wi-Fi)"] --> B["🖥️ scrcpy GUI<br/>Pick device & settings"]
+    A["📱 Android Phone<br/>(USB or Wi-Fi)"] --> B["🖥️ Ganyemede<br/>Pick device & settings"]
     B --> C["▶️ Press Start"]
     C --> D["🪞 Official scrcpy Window<br/>Live video, audio & control"]
     B --> E["📸 Screenshots & 🎥 Recordings<br/>Saved straight to Library"]
