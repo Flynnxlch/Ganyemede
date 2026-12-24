@@ -1,8 +1,8 @@
 <div align="center">
 
-# 📱 scrcpy GUI
+# 📱 Ganyemede
 
-**Mirror, control, record, and monitor your Android phone from your desktop — no command line required.**
+** A GUI Support for Scrcpy, Helping to Mirror, con desktop — no command line required.**
 
 [![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20%7C%20Linux-3B82F6?style=for-the-badge)](<#how-to-install--run>)
 [![Java](https://img.shields.io/badge/Java-21%2B-F59E0B?style=for-the-badge)](<#what-you-need>)
