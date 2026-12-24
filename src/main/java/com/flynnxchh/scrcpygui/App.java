@@ -43,7 +43,6 @@ public class App extends Application {
 
     private AppConfig config;
     private MainController controller;
-    private Dialogs dialogs;
     private volatile DeviceWatcher watcher; // written on the FX thread, also read by the shutdown hook
     private volatile ScrcpyLauncher launcher; // same
 
@@ -63,7 +62,7 @@ public class App extends Application {
         FXMLLoader loader = new FXMLLoader(App.class.getResource("main.fxml"));
         Parent root = loader.load();
         controller = loader.getController();
-        dialogs = new Dialogs(stage, config, validator, controller.log(), this::runSelfCheck);
+        Dialogs dialogs = new Dialogs(stage, config, validator, controller.log(), this::runSelfCheck);
         controller.init(dialogs, () -> {
             try {
                 theme.toggle();
@@ -72,6 +71,8 @@ public class App extends Application {
                 controller.log().warn("Theme changed but could not be saved: " + e.getMessage());
             }
         }, new SettingsStore(config.file().getParent()), config);
+
+        controller.initSetup(validator, this::runSelfCheck, getHostServices()::showDocument);
 
         // Sized from the usable screen area (no taskbar), so small or high-DPI screens fit.
         Rectangle2D screen = Screen.getPrimary().getVisualBounds();
@@ -94,6 +95,7 @@ public class App extends Application {
         });
         Runtime.getRuntime().addShutdownHook(new Thread(this::shutdown));
         stage.show();
+        System.out.println("scrcpy GUI is open."); // launcher/Launcher.java waits for exactly this line
 
         runSelfCheck();
     }
@@ -126,7 +128,6 @@ public class App extends Application {
                     stopWatcher();
                     stopLauncher();
                     controller.detachAdb();
-                    dialogs.showMissingTools(result, true);
                 }
             });
         });

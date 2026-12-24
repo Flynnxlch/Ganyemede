@@ -111,20 +111,17 @@ public final class Dialogs {
         }
     }
 
-    /** Error popup shown when scrcpy isn't found in Drop/, is incomplete, or adb fails. */
-    public void showMissingTools(ToolValidator.Result result, boolean offerToolPaths) {
+    /** Why the folder in the Tool paths dialog didn't pass. At startup the Setup page says it instead. */
+    private void showMissingTools(ToolValidator.Result result) {
         Dialog<ButtonType> dialog = new Dialog<>();
         frame(dialog, owner, result.scrcpyFound() ? "scrcpy can't be used yet" : "scrcpy wasn't found",
                 String.join("\n\n", result.problems()));
         ButtonType readme = new ButtonType("Open Drop/README.md");
-        ButtonType paths = new ButtonType("Open tool paths");
-        buttons(dialog, offerToolPaths ? new ButtonType[] {readme, paths, CLOSE} : new ButtonType[] {readme, CLOSE});
+        buttons(dialog, readme, CLOSE);
         dialog.getDialogPane().setPrefWidth(560);
         dialog.showAndWait().ifPresent(b -> {
             if (b == readme) {
                 openReadme();
-            } else if (b == paths) {
-                showToolPaths();
             }
         });
     }
@@ -263,7 +260,7 @@ public final class Dialogs {
                         log.ok("Validation passed for " + where + ".");
                     } else {
                         log.warn("Validation failed for " + where + ": " + String.join(" ", r.problems()));
-                        showMissingTools(r, false);
+                        showMissingTools(r);
                     }
                 });
             });

@@ -1,11 +1,13 @@
 @echo off
 rem Starts scrcpy GUI from this folder through the Maven Wrapper (Windows).
-rem Needs JDK 21 or newer. It installs nothing and never asks for admin rights: it only checks and prints instructions.
+rem Needs JDK 21 or newer. Without one, java-setup.ps1 asks for its folder. Never installs anything or asks for admin rights.
 setlocal
 
 rem Work from this script's own folder, wherever it is started from (%~dp0 keeps spaces in paths intact).
 cd /d "%~dp0"
 
+set "ASKED="
+:findjava
 rem Find javac the way the Maven Wrapper finds Java: JAVA_HOME first, then PATH.
 rem javac, not java: a JRE alone can't compile the app. One-line ifs, so a "(x86)" in a path can't break them.
 set "JAVAC="
@@ -23,24 +25,42 @@ for /f "delims=." %%m in ("%FOUND%") do set "MAJOR=%%m"
 if not defined MAJOR goto oldjava
 if %MAJOR% LSS 21 goto oldjava
 
+title scrcpy GUI
+echo.
+echo   scrcpy GUI is starting. Please wait and don't start it again: the app window opens by itself.
+echo   Keep this window open while you use the app. Closing it can close the app too.
+echo.
 if not exist "target\classes\" echo First start: downloading Maven and the app's libraries. This needs internet and can take a few minutes.
 
-rem The full path, because Windows can be set not to run programs from the current folder.
-call "%~dp0mvnw.cmd" -q javafx:run
+rem Launcher.java runs the Maven Wrapper and draws the progress. The bars need UTF-8; the old code page comes back after.
+set "OLDCP="
+for /f "tokens=2 delims=:." %%c in ('chcp') do set "OLDCP=%%c"
+chcp 65001 >nul
+call "%JAVAC:javac.exe=java.exe%" launcher\Launcher.java
 set "CODE=%ERRORLEVEL%"
+if defined OLDCP chcp %OLDCP% >nul
 if "%CODE%"=="0" exit /b 0
-echo.
-echo The app stopped with an error, exit code %CODE%. See the messages above.
 pause
 exit /b %CODE%
 
 :nojava
-if defined JAVA_HOME echo No javac.exe in JAVA_HOME "%JAVA_HOME%". It must point to a JDK 21 or newer.
-if not defined JAVA_HOME echo No Java compiler, javac, found on PATH.
-goto help
+set "WHY=No Java compiler (javac) was found on this PC."
+if defined JAVA_HOME set "WHY=JAVA_HOME does not point to a JDK."
+goto askjava
 
 :oldjava
-echo Found javac %FOUND% at "%JAVAC%", but JDK 21 or newer is needed.
+set "WHY=Found Java %FOUND%, which is too old."
+
+:askjava
+echo %WHY% JDK 21 or newer is needed.
+if defined ASKED goto help
+set "ASKED=1"
+echo Please answer in the setup window...
+set "JDK="
+for /f "delims=" %%j in ('powershell -NoProfile -ExecutionPolicy Bypass -File launcher\java-setup.ps1 "%WHY%"') do set "JDK=%%j"
+if not defined JDK goto help
+set "JAVA_HOME=%JDK%"
+goto findjava
 
 :help
 echo Install JDK 21 or newer, then open a new terminal and run this again. See README.md for details.

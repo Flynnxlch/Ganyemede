@@ -182,6 +182,18 @@
     -fx-font-size: 18px;
 }
 
+/* Setup page */
+.setup-list {
+    -fx-hgap: 24;
+    -fx-vgap: 14;
+}
+
+.setup-drop {
+    -fx-alignment: center;
+    -fx-spacing: 14;
+    -fx-padding: 24;
+}
+
 /* Device details */
 .details-page {
     -fx-spacing: 16;

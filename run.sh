@@ -46,10 +46,16 @@ if [ -z "$MAJOR" ] || [ "$MAJOR" -lt 21 ]; then
   exit 1
 fi
 
+echo
+echo "  scrcpy GUI is starting. Please wait and don't start it again: the app window opens by itself."
+echo "  Keep this terminal open while you use the app. Closing it can close the app too."
+echo
 if [ ! -d target/classes ]; then
   echo "First start: downloading Maven and the app's libraries. This needs internet and can take a few minutes."
 fi
 
-# "sh ./mvnw" works even if a zip download lost mvnw's executable bit.
-# exec hands over to Maven, so the app's exit code becomes this script's exit code.
-exec sh ./mvnw -q javafx:run
+# The java of the same JDK as javac: on PATH they can be different versions.
+JAVA="$(dirname "$(readlink -f "$JAVAC")")/java"
+[ -x "$JAVA" ] || JAVA=java
+# Launcher.java runs the Maven Wrapper and draws the progress; its exit code becomes this script's exit code.
+exec "$JAVA" launcher/Launcher.java

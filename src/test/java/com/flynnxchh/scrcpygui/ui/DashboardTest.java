@@ -70,6 +70,7 @@ class DashboardTest {
     private final FakeProcessRunner fake = new FakeProcessRunner();
     private MainController main;
     private Parent root;
+    private SetupController setupController;
     private ScrcpyLauncher launcher;
     private SettingsStore store;
 
@@ -106,6 +107,7 @@ class DashboardTest {
             FXMLLoader loader = new FXMLLoader(App.class.getResource("main.fxml"));
             root = loader.load();
             main = loader.getController();
+            setupController = (SetupController) loader.getNamespace().get("setupController");
             Scene scene = new Scene(root, 1180, 660);
             scene.getStylesheets().setAll(ThemeManager.stylesheets(Theme.DARK));
             AppConfig config = new AppConfig(dir);
@@ -533,6 +535,59 @@ class DashboardTest {
             assertFalse(page.isVisible(), "its phone is gone");
             return null;
         });
+    }
+
+    @Test
+    void setup_opensForMissingTools_andKeepsOnlyAWorkingFolder() throws Exception {
+        AppConfig config = new AppConfig(dir);
+        int[] checks = {0};
+        fake.on("scrcpy.exe", FakeProcessRunner.ok("scrcpy 5.0.1 <https://github.com/Genymobile/scrcpy>\n"))
+                .on("adb.exe", FakeProcessRunner.ok("Android Debug Bridge version 1.0.41\nVersion 37.0.1-1\n"));
+        SetupController setup = fx(() -> {
+            SetupController c = setupController;
+            c.init(new ToolValidator(fake), config, () -> checks[0]++, url -> { }, () -> { });
+            assertFalse(((Node) node("setupRoot")).isVisible());
+            main.showToolStatus(ToolValidator.notFound(Os.WINDOWS));
+            assertTrue(((Node) node("setupRoot")).isVisible());
+            assertFalse(((Node) node("shell")).isVisible());
+            assertTrue(((Button) node("setupContinue")).isDisabled());
+            press(KeyCode.L, true, false);
+            assertEquals("Devices", ((Label) node("pageTitle")).getText(), "no shortcuts yet");
+            c.choose(java.nio.file.Files.createFile(dir.resolve("scrcpy.zip")));
+            assertTrue(hint().contains("Extract"), hint());
+            return c;
+        });
+        Path tools = java.nio.file.Files.createDirectories(dir.resolve("my tools/scrcpy"));
+        fx(() -> {
+            setup.choose(tools);
+            return null;
+        });
+        await("nothing there", () -> hint().contains("There is no"));
+
+        java.nio.file.Files.createFile(tools.resolve(Os.current().exe("scrcpy")));
+        fx(() -> {
+            setup.choose(tools);
+            return null;
+        });
+        await("incomplete", () -> ((Label) node("setupFiles")).getText().startsWith("Missing: scrcpy-server"));
+        assertEquals(Optional.empty(), config.scrcpyDir(), "not kept");
+
+        for (String f : List.of("scrcpy-server", Os.current().exe("adb"), "AdbWinApi.dll", "AdbWinUsbApi.dll", "SDL3.dll",
+                "libusb-1.0.dll", "avcodec-63.dll", "avformat-63.dll", "avutil-61.dll", "swresample-7.dll")) {
+            java.nio.file.Files.createFile(tools.resolve(f));
+        }
+        fx(() -> {
+            setup.choose(tools.resolve("scrcpy-server")); // a file from the folder counts as the folder
+            return null;
+        });
+        await("complete", () -> !((Button) node("setupContinue")).isDisabled());
+        assertEquals(tools, new AppConfig(dir).load().scrcpyDir().orElseThrow());
+        assertEquals("Everything is ready.", fx(this::hint));
+        assertEquals(1, checks[0], "the app checks again and starts watching");
+    }
+
+    private String hint() {
+        return ((Label) node("setupHint")).getText();
     }
 
     @Test

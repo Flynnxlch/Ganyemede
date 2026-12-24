@@ -20,7 +20,7 @@
 <!-- App shell (DESIGN-GUI.md §4): navigation rail, header, one page at a time, toasts on top. -->
 <StackPane fx:id="root" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" styleClass="app-canvas"
            fx:controller="com.flynnxchh.scrcpygui.ui.MainController">
-    <BorderPane styleClass="shell">
+    <BorderPane fx:id="shell" styleClass="shell">
         <left>
             <VBox styleClass="card, rail">
                 <StackPane styleClass="app-mark"><FontIcon iconLiteral="fth-airplay"/></StackPane>
@@ -102,6 +102,7 @@
             </VBox>
         </center>
     </BorderPane>
+    <fx:include fx:id="setup" source="setup.fxml" visible="false"/>
     <Region fx:id="scrim" styleClass="scrim" visible="false"/>
     <ToastHost fx:id="toasts"/>
 </StackPane>

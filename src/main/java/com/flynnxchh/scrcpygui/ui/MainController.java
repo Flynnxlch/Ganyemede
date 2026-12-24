@@ -95,6 +95,9 @@ public class MainController {
     @FXML private Button adbChip;
     @FXML private Button themeButton;
     @FXML private FontIcon themeIcon;
+    @FXML private Node shell;
+    @FXML private Node setup;
+    @FXML private SetupController setupController;
     @FXML private Node devicesPage;
     @FXML private Node details;
     @FXML private Node library;
@@ -117,6 +120,7 @@ public class MainController {
     private Runnable refreshDevices; // same
     private SettingsStore store; // set by init()
     private AppConfig config; // set by init()
+    private boolean toolsReady;
     private Dialogs dialogs; // set by init()
     private final ErrorDiagnostics diagnostics = new ErrorDiagnostics();
     /** Actions the user started that haven't finished, per serial: shown instead of the real status. */
@@ -220,7 +224,13 @@ public class MainController {
                     }
                 }, this::reduceMotion, this::monitorPerformance);
         navAbout.setOnAction(e -> dialogs.showAbout());
-        adbChip.setOnAction(e -> dialogs.showToolPaths());
+        adbChip.setOnAction(e -> {
+            if (toolsReady) {
+                dialogs.showToolPaths();
+            } else {
+                showSetup(true);
+            }
+        });
         themeButton.setOnAction(e -> {
             onToggleTheme.run();
             showThemeIcon();
@@ -335,6 +345,9 @@ public class MainController {
     }
 
     private void onShortcut(KeyEvent e) {
+        if (setup.isVisible()) {
+            return; // the pages behind it aren't in use yet
+        }
         if (e.getCode() == KeyCode.ESCAPE && (details.isVisible()
                 || settings.isVisible() && settingsController.forDevice())) {
             e.consume();
@@ -974,7 +987,29 @@ public class MainController {
         return logPanel;
     }
 
+    /** The Setup page's own actions; call once, before the first tool check. */
+    public void initSetup(ToolValidator validator, Runnable checkAgain, Consumer<String> openUrl) {
+        setupController.init(validator, config, checkAgain, openUrl, () -> showSetup(false));
+    }
+
+    /** Setup covers the whole app, so nothing can be used before the tools are ready or the user skipped it. */
+    private void showSetup(boolean on) {
+        setup.setVisible(on);
+        shell.setVisible(!on);
+        if (on) {
+            setupController.focus();
+        } else {
+            navDevices.requestFocus();
+        }
+    }
+
+    /** The result of a tool check. Anything missing opens the Setup page; it stays open until the user closes it. */
     public void showToolStatus(ToolValidator.Result r) {
+        toolsReady = r.ok();
+        setupController.show(r);
+        if (!r.ok() || setup.isVisible()) {
+            showSetup(true);
+        }
         adbChip.getStyleClass().remove("not-ready");
         if (!r.ok()) {
             adbChip.getStyleClass().add("not-ready");
